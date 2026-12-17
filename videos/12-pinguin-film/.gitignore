@@ -1,0 +1,32 @@
+# Render-Zwischenstaende (lokal; PNG-Sequenz als ZIP separat)
+renders/frames/
+renders/refs/raw/
+renders/film.blend1
+renders/qc/x264pass*
+renders/tex/
+*.zip
+__pycache__/
+# Wyzowl-Kit: nur die im Mix verwendeten Klaenge einchecken
+audio/sfx_src/wyzowl/*/*.flac
+!audio/sfx_src/wyzowl/foley/foley-fabric-slide.flac
+!audio/sfx_src/wyzowl/foley/foley-fabric-touch.flac
+!audio/sfx_src/wyzowl/foley/foley-paper-touch.flac
+!audio/sfx_src/wyzowl/foley/foley-plastic-touch.flac
+!audio/sfx_src/wyzowl/foley/foley-wood-touch.flac
+!audio/sfx_src/wyzowl/impacts/impact-heavy-soft.flac
+!audio/sfx_src/wyzowl/impacts/impact-light-firm.flac
+!audio/sfx_src/wyzowl/impacts/impact-light-soft.flac
+!audio/sfx_src/wyzowl/impacts/impact-medium-soft.flac
+!audio/sfx_src/wyzowl/pops/pop-large-bubble.flac
+!audio/sfx_src/wyzowl/pops/pop-medium-bubble.flac
+!audio/sfx_src/wyzowl/pops/pop-medium-in.flac
+!audio/sfx_src/wyzowl/pops/pop-small-bubble.flac
+!audio/sfx_src/wyzowl/pops/pop-small-in.flac
+!audio/sfx_src/wyzowl/reverse-whooshes/reverse-whoosh-short-soft.flac
+!audio/sfx_src/wyzowl/shimmers/shimmer-short-soft.flac
+!audio/sfx_src/wyzowl/swishes-and-zips/swish-medium.flac
+!audio/sfx_src/wyzowl/swishes-and-zips/swish-soft.flac
+!audio/sfx_src/wyzowl/swishes-and-zips/zip-in-medium.flac
+!audio/sfx_src/wyzowl/swishes-and-zips/zip-out-soft.flac
+!audio/sfx_src/wyzowl/whooshes/whoosh-medium-medium.flac
+renders/render_log.txt

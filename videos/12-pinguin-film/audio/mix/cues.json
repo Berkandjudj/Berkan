@@ -1,0 +1,617 @@
+{
+ "lufs": -14.01,
+ "true_peak_dbtp": -1.6,
+ "cues": [
+  {
+   "t": 0.15,
+   "sound": "voice P1",
+   "gain_db": 0.51,
+   "pan": 0.0,
+   "note": "Dialog",
+   "source": "TTS"
+  },
+  {
+   "t": 5.75,
+   "sound": "voice P2",
+   "gain_db": 1.54,
+   "pan": 0.0,
+   "note": "Dialog",
+   "source": "TTS"
+  },
+  {
+   "t": 10.65,
+   "sound": "voice F1",
+   "gain_db": 5.85,
+   "pan": 0.08,
+   "note": "Dialog",
+   "source": "TTS"
+  },
+  {
+   "t": 13.25,
+   "sound": "voice P3",
+   "gain_db": 2.56,
+   "pan": -0.18,
+   "note": "Dialog",
+   "source": "TTS"
+  },
+  {
+   "t": 0.12,
+   "sound": "impact-light-soft",
+   "gain_db": -3,
+   "pan": 0.0,
+   "rate": 0.96,
+   "note": "Pino landet nach Mini-Hopser (Hook)",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 0.1,
+   "sound": "foley-fabric-touch",
+   "gain_db": -10,
+   "pan": 0.05,
+   "rate": 1.05,
+   "note": "Muetze/Bommel wippt",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 0.62,
+   "sound": "impact-light-soft",
+   "gain_db": -9,
+   "pan": 0.0,
+   "rate": 1.02,
+   "note": "zweiter Hopser landet",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 1.02,
+   "sound": "foley-fabric-slide",
+   "gain_db": -13,
+   "pan": -0.1,
+   "rate": 1.0,
+   "note": "Flipper ans Gesicht, Kopf neigen",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 2.5,
+   "sound": "impact-light-soft",
+   "gain_db": -6,
+   "pan": -0.1,
+   "rate": 0.97,
+   "note": "Tippelschritt im Schnee",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 2.504,
+   "sound": "foley-paper-touch",
+   "gain_db": -20,
+   "pan": -0.1,
+   "rate": 1.3,
+   "note": "Schnee knirscht leise",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 2.7,
+   "sound": "impact-light-soft",
+   "gain_db": -7,
+   "pan": -0.04000000000000001,
+   "rate": 1.06,
+   "note": "Tippelschritt im Schnee",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 2.704,
+   "sound": "foley-paper-touch",
+   "gain_db": -20,
+   "pan": -0.1,
+   "rate": 1.35,
+   "note": "Schnee knirscht leise",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 2.9,
+   "sound": "impact-light-soft",
+   "gain_db": -6,
+   "pan": -0.1,
+   "rate": 0.99,
+   "note": "Tippelschritt im Schnee",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 2.904,
+   "sound": "foley-paper-touch",
+   "gain_db": -20,
+   "pan": -0.1,
+   "rate": 1.4000000000000001,
+   "note": "Schnee knirscht leise",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 3.1,
+   "sound": "impact-light-soft",
+   "gain_db": -7,
+   "pan": -0.04000000000000001,
+   "rate": 1.08,
+   "note": "Tippelschritt im Schnee",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 3.104,
+   "sound": "foley-paper-touch",
+   "gain_db": -20,
+   "pan": -0.1,
+   "rate": 1.4500000000000002,
+   "note": "Schnee knirscht leise",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 3.25,
+   "sound": "impact-light-soft",
+   "gain_db": -6,
+   "pan": -0.1,
+   "rate": 1.02,
+   "note": "Tippelschritt im Schnee",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 3.254,
+   "sound": "foley-paper-touch",
+   "gain_db": -20,
+   "pan": -0.1,
+   "rate": 1.5,
+   "note": "Schnee knirscht leise",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 2.35,
+   "sound": "foley-fabric-slide",
+   "gain_db": -12,
+   "pan": -0.1,
+   "rate": 1.08,
+   "note": "Flipper winken (Tanz)",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 3.62,
+   "sound": "foley-fabric-slide",
+   "gain_db": -10,
+   "pan": -0.05,
+   "rate": 0.95,
+   "note": "Ausholen, Waffel hoch",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 4.53,
+   "sound": "reverse-whoosh-short-soft",
+   "gain_db": -9,
+   "pan": 0.0,
+   "rate": 1.0,
+   "note": "Spannung bis zum Schnapp",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 4.46,
+   "sound": "swish-medium",
+   "gain_db": -7,
+   "pan": 0.1,
+   "rate": 1.0,
+   "note": "Vorstoss mit dem Schnabel",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 4.535,
+   "sound": "foley-wood-touch",
+   "gain_db": -2,
+   "pan": 0.0,
+   "rate": 1.12,
+   "note": "Schnabel schnappt ins Leere",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 4.537,
+   "sound": "impact-light-firm",
+   "gain_db": -9,
+   "pan": 0.0,
+   "rate": 1.25,
+   "note": "Schnabel-Klack (Schicht)",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 4.5,
+   "sound": "zip-out-soft",
+   "gain_db": -8,
+   "pan": 0.25,
+   "rate": 1.0,
+   "note": "Eiskugel loest sich, fliegt davon",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 4.667,
+   "sound": "impact-medium-soft",
+   "gain_db": -9,
+   "pan": 0.45,
+   "rate": 1.0,
+   "note": "Kugel klatscht in den Schnee (Frame 280)",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 4.67,
+   "sound": "pop-large-bubble",
+   "gain_db": -12,
+   "pan": 0.45,
+   "rate": 0.9,
+   "note": "cartoonhafter Plopp",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 4.779,
+   "sound": "impact-light-soft",
+   "gain_db": -10,
+   "pan": 0.5,
+   "rate": 1.1,
+   "note": "Kugel springt nach",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 4.813,
+   "sound": "impact-light-soft",
+   "gain_db": -17,
+   "pan": 0.5,
+   "rate": 1.15,
+   "note": "zweiter kleiner Hopser",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 4.78,
+   "sound": "foley-plastic-touch",
+   "gain_db": -12,
+   "pan": 0.0,
+   "rate": 1.15,
+   "note": "Kauen ins Leere",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 4.98,
+   "sound": "foley-plastic-touch",
+   "gain_db": -14,
+   "pan": 0.0,
+   "rate": 1.2,
+   "note": "Kauen ins Leere",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 5.16,
+   "sound": "foley-plastic-touch",
+   "gain_db": -16,
+   "pan": 0.0,
+   "rate": 1.25,
+   "note": "Kauen ins Leere",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 5.66,
+   "sound": "swish-soft",
+   "gain_db": -9,
+   "pan": 0.0,
+   "rate": 1.0,
+   "note": "Flipper fliegen hoch",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 5.6,
+   "sound": "pop-medium-in",
+   "gain_db": -10,
+   "pan": 0.0,
+   "rate": 1.0,
+   "note": "Augen weiten sich",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 7.64,
+   "sound": "foley-fabric-touch",
+   "gain_db": -9,
+   "pan": -0.25,
+   "rate": 0.95,
+   "note": "in die Hocke (Antizipation)",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 7.72,
+   "sound": "impact-light-soft",
+   "gain_db": -9,
+   "pan": -0.25,
+   "rate": 0.9,
+   "note": "Absprung",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 7.88,
+   "sound": "whoosh-medium-medium",
+   "gain_db": -7,
+   "pan": -0.2,
+   "rate": 1.0,
+   "note": "Hechtsprung",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 8.045,
+   "sound": "impact-heavy-soft",
+   "gain_db": -6.5,
+   "pan": -0.2,
+   "rate": 1.0,
+   "note": "Bauchlandung",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 8.05,
+   "sound": "foley-paper-touch",
+   "gain_db": -14,
+   "pan": -0.2,
+   "rate": 0.85,
+   "note": "Schnee staubt",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 8.3,
+   "sound": "impact-light-soft",
+   "gain_db": -10,
+   "pan": -0.25,
+   "rate": 1.05,
+   "note": "Fuss-Kick",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 8.31,
+   "sound": "foley-paper-touch",
+   "gain_db": -19,
+   "pan": -0.3,
+   "rate": 1.2,
+   "note": "Kick-Schnee",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 8.75,
+   "sound": "impact-light-soft",
+   "gain_db": -11,
+   "pan": -0.25,
+   "rate": 1.09,
+   "note": "Fuss-Kick",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 8.76,
+   "sound": "foley-paper-touch",
+   "gain_db": -20,
+   "pan": -0.3,
+   "rate": 1.2,
+   "note": "Kick-Schnee",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 9.2,
+   "sound": "impact-light-soft",
+   "gain_db": -12,
+   "pan": -0.25,
+   "rate": 1.1300000000000001,
+   "note": "Fuss-Kick",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 9.21,
+   "sound": "foley-paper-touch",
+   "gain_db": -21,
+   "pan": -0.3,
+   "rate": 1.2,
+   "note": "Kick-Schnee",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 9.72,
+   "sound": "swish-soft",
+   "gain_db": -10,
+   "pan": -0.15,
+   "rate": 0.95,
+   "note": "Flipper nach vorn zum Bremsen",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 10.15,
+   "sound": "zip-in-medium",
+   "gain_db": -11,
+   "pan": -0.1,
+   "rate": 0.9,
+   "note": "Bremsen bis zum Stillstand",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 10.15,
+   "sound": "impact-medium-soft",
+   "gain_db": -7,
+   "pan": -0.1,
+   "rate": 1.0,
+   "note": "Stopp",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 9.93,
+   "sound": "pop-small-in",
+   "gain_db": -8,
+   "pan": 0.35,
+   "rate": 1.0,
+   "note": "Flocke zuckt zusammen (Kugel stoppt)",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 10.85,
+   "sound": "foley-fabric-touch",
+   "gain_db": -15,
+   "pan": 0.1,
+   "rate": 1.2,
+   "note": "Flocke neigt den Kopf (Flaum)",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 12.5,
+   "sound": "foley-fabric-slide",
+   "gain_db": -10,
+   "pan": -0.35,
+   "rate": 0.92,
+   "note": "Pino richtet sich auf",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 12.92,
+   "sound": "impact-light-soft",
+   "gain_db": -10,
+   "pan": -0.35,
+   "rate": 1.0,
+   "note": "Pino steht",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 13.08,
+   "sound": "swish-medium",
+   "gain_db": -8,
+   "pan": 0.3,
+   "rate": 1.05,
+   "note": "Flocke zieht den Fisch hervor",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 13.16,
+   "sound": "pop-large-bubble",
+   "gain_db": -12,
+   "pan": 0.3,
+   "rate": 1.05,
+   "note": "nasser Fisch-Flopp",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 13.16,
+   "sound": "shimmer-short-soft",
+   "gain_db": -12,
+   "pan": 0.3,
+   "rate": 1.0,
+   "note": "Enthuellung",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 13.18,
+   "sound": "impact-light-soft",
+   "gain_db": -14,
+   "pan": 0.3,
+   "rate": 1.3,
+   "note": "Flocke hopst (klein)",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 13.98,
+   "sound": "impact-light-soft",
+   "gain_db": -11,
+   "pan": -0.25,
+   "rate": 1.0,
+   "note": "Pino hopst zum Fisch",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 14.08,
+   "sound": "pop-medium-bubble",
+   "gain_db": -10,
+   "pan": 0.0,
+   "rate": 1.0,
+   "note": "Fisch wechselt den Besitzer",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 14.08,
+   "sound": "impact-light-soft",
+   "gain_db": -12,
+   "pan": 0.0,
+   "rate": 1.2,
+   "note": "Griff",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 14.26,
+   "sound": "impact-light-soft",
+   "gain_db": -15,
+   "pan": 0.3,
+   "rate": 1.3,
+   "note": "Flocke hopst",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 14.45,
+   "sound": "impact-light-soft",
+   "gain_db": -16,
+   "pan": 0.3,
+   "rate": 1.35,
+   "note": "Flocke Schritt zur Kugel",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 14.72,
+   "sound": "impact-light-soft",
+   "gain_db": -8,
+   "pan": -0.3,
+   "rate": 1.04,
+   "note": "Pino huepft vor Freude",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 14.7,
+   "sound": "foley-fabric-touch",
+   "gain_db": -14,
+   "pan": -0.3,
+   "rate": 1.1,
+   "note": "Muetze wippt",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 14.64,
+   "sound": "pop-small-bubble",
+   "gain_db": -10,
+   "pan": 0.3,
+   "rate": 1.0,
+   "note": "Flocke schleckt",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 14.965,
+   "sound": "pop-small-bubble",
+   "gain_db": -12,
+   "pan": 0.3,
+   "rate": 1.08,
+   "note": "Flocke schleckt",
+   "source": "SFX Kit by Wyzowl (CC0)"
+  },
+  {
+   "t": 8.04,
+   "sound": "Bauchrutschen (Windaufnahme, gefiltert, Huellkurve = Tempo)",
+   "gain_db": -30,
+   "pan": -0.2,
+   "note": "Rutschen 8.04-10.15 s",
+   "source": "felix.blume (CC0)"
+  },
+  {
+   "t": 4.81,
+   "sound": "Kugel rutscht/rollt (Windaufnahme, gefiltert)",
+   "gain_db": -38,
+   "pan": 0.5,
+   "note": "4.81-9.80 s, abbremsend",
+   "source": "felix.blume (CC0)"
+  },
+  {
+   "t": 0.0,
+   "sound": "Wind (Aufnahme)",
+   "gain_db": -6,
+   "note": "durchgehend",
+   "source": "felix.blume, freesound #217506 (CC0)"
+  },
+  {
+   "t": 0.0,
+   "sound": "Meer/Wellen (Aufnahme, Ausschnitt ab 58.0 s)",
+   "gain_db": -9,
+   "note": "durchgehend",
+   "source": "Luftrum, freesound #48412 (CC BY 3.0)"
+  }
+ ]
+}
