@@ -10,10 +10,27 @@ def render(blend, frame, out, spp=128):
     bpy.ops.wm.open_mainfile(filepath=blend)
     sc = bpy.context.scene
     sc.frame_set(frame)
+    if os.environ.get("THUMB_DIST"):          # eigene Kamera: gleiche Blickrichtung wie der Shot, weiter weg, Gesicht ganz im Bild
+        from mathutils import Vector
+        dist = float(os.environ["THUMB_DIST"]); dz = float(os.environ.get("THUMB_DZ", "0")); who = os.environ.get("THUMB_WHO", "Pino")
+        eyes = (bpy.data.objects[who + "_Eye_L"].matrix_world.translation + bpy.data.objects[who + "_Eye_R"].matrix_world.translation) / 2
+        shot = sc.camera
+        d = (shot.matrix_world.translation - eyes).normalized()
+        cd = shot.data.copy(); cd.animation_data_clear()
+        cam = bpy.data.objects.new("ThumbCam", cd); sc.collection.objects.link(cam)
+        cam.location = eyes + d * dist
+        tgt = eyes + Vector((0, 0, dz))
+        cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        cd.lens = float(os.environ.get("THUMB_LENS", cd.lens))
+        cd.dof.use_dof = True; cd.dof.focus_distance = dist - 0.05; cd.dof.aperture_fstop = float(os.environ.get("THUMB_F", "2.8"))
+        for m in list(sc.timeline_markers):
+            m.camera = None
+        sc.camera = cam
     cy = sc.cycles
     cy.samples = spp; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.01
     sc.render.use_motion_blur = False          # Standbild: gestochen scharf
     sc.render.use_overwrite = True; sc.render.use_placeholder = False
+    sc.render.resolution_percentage = int(os.environ.get("THUMB_PCT", "100"))
     sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_depth = '16'
     sc.render.filepath = os.path.abspath(out)
     bpy.ops.render.render(write_still=True)
