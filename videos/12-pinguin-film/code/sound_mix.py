@@ -93,10 +93,16 @@ LINES = [  # name, start, Ziel-Lautheit (Take-intern), pan
     ("F1", 10.65, -22.6, 0.08),  # "Ist das für Flocke?"                (S5, Flocke Bildmitte)
     ("P3", 13.25, -23.0, -0.18), # "Ein Fisch?! Abgemacht!"             (S6, Pino links im Bild)
 ]
+# Das „m“ in „mein“ (P1) ist im TTS-Take nur ~33 ms kurz (Visem M, Frames 30-31) -> +4 dB, damit es im Mix traegt
+CLIP_GAIN = {"P1": [(0.490, 0.535, 4.0)]}
 vox_spans = []
 for name, t0, target, pan in LINES:
     x = load(os.path.join(ROOT, f"audio/takes/{name}.wav"))
     x = butter(x, "highpass", 85)
+    for a_, b_, gdb in CLIP_GAIN.get(name, []):      # Clip-Gain auf einzelne Laute (Dialogschnitt)
+        tt = np.arange(len(x)) / SR
+        env = np.clip(np.minimum((tt - a_) / 0.008 + 1, (b_ - tt) / 0.008 + 1), 0, 1)
+        x = x * (1 + (db(gdb) - 1) * env)[:, None] if x.ndim == 2 else x * (1 + (db(gdb) - 1) * env)
     g = target - meter.integrated_loudness(mono(x))
     place(VOX, x, t0, 0.0, g, pan)
     vox_spans.append((t0, t0 + len(x) / SR))

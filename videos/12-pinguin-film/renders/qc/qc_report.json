@@ -1,0 +1,54 @@
+{
+ "container": {
+  "format": "mov,mp4,m4a,3gp,3g2,mj2",
+  "duration_s": 15.0,
+  "size_bytes": 38311809,
+  "overall_bitrate_kbps": 20433
+ },
+ "video": {
+  "codec": "h264",
+  "profile": "High",
+  "level": 42,
+  "width": 1080,
+  "height": 1920,
+  "pix_fmt": "yuv420p",
+  "r_frame_rate": "60/1",
+  "avg_frame_rate": "60/1",
+  "frames_counted": 900,
+  "duration_s": 15.0,
+  "bitrate_kbps": 20096,
+  "color": "bt709/bt709/bt709"
+ },
+ "audio": {
+  "codec": "aac",
+  "profile": "LC",
+  "sample_rate": 48000,
+  "channels": 2,
+  "bitrate_kbps": 323,
+  "duration_s": 15.0,
+  "language": "deu"
+ },
+ "loudness": {
+  "integrated_lufs": -14.0,
+  "true_peak_dbtp": -1.6,
+  "lra_lu": 5.1,
+  "sample_peak_dbfs": -1.596039
+ },
+ "frames_png": {
+  "count": 900,
+  "unique": 900,
+  "identical_pairs": [],
+  "min_mean_abs_diff": 0.156,
+  "min_at": "f0745.png",
+  "median_mean_abs_diff": 0.984
+ },
+ "frames_mp4_mpdecimate": {
+  "kept": 900,
+  "dropped_as_duplicate": 0
+ },
+ "av_sync": {
+  "video_s": 15.0,
+  "audio_s": 15.0,
+  "diff_ms": 0.0
+ }
+}

@@ -5,7 +5,7 @@
   {
    "t": 0.15,
    "sound": "voice P1",
-   "gain_db": 0.51,
+   "gain_db": 0.44,
    "pan": 0.0,
    "note": "Dialog",
    "source": "TTS"

@@ -207,3 +207,12 @@ Wind: felix.blume (CC0). Wellen: Luftrum (CC BY 3.0). Keine Musik.
 Mischung: Dialog-Kompressor (3:1) und Spitzenbegrenzer; Effekte und Atmo werden unter Sprache automatisch abgesenkt
 (Effekte −7 dB, Atmo −8 dB). Kurzer Außenraum-Hall, Stereo-Panorama nach Bildposition, True-Peak-Limiter.
 Ergebnis: −14,0 LUFS integriert, −1,6 dBTP.
+
+## 9. Abgabe und Kontrolle
+
+- Film: `final/Pino_und_das_Eis_1080x1920_60fps.mp4` (15,000 s, 900 Frames, 60 fps, 1080 × 1920, H.264 20,1 Mbit/s,
+  AAC 48 kHz 320 kbit/s, −14,0 LUFS, −1,6 dBTP).
+- Thumbnail: `final/Thumbnail_1080x1920.png` (Frame 359 aus S3, eigene Kamera, `code/thumbnail.py`).
+- Charakter-Referenzen: `refs/` (aus den Filmmodellen gerendert, `code/refsheet.py`, `code/refsheet_compose.py`).
+- Kontrolle: `code/qc.py` (Technik), `code/qc_lipsync.py` (Kiefer ↔ Ton), Kontaktbogen `renders/qc/Kontaktbogen.png`;
+  Ergebnisse im technischen Bericht, Kapitel 7.

@@ -5,7 +5,21 @@ wo etwas nicht erreicht wurde, steht es unter „Grenzen“.
 
 ## 1. Endprodukt (gemessen)
 
-FINAL_SPECS
+| Eigenschaft | Vorgabe | Gemessen (ffprobe / ffmpeg ebur128 auf der fertigen MP4) |
+|---|---|---|
+| Datei | MP4 | `final/Pino_und_das_Eis_1080x1920_60fps.mp4`, 38 311 809 Byte (38,3 MB), faststart |
+| Länge | genau 15 s | **15,000 s** (Video 15,000 s, Audio 15,000 s) |
+| Frames | 900 | **900** (mit `ffprobe -count_frames` gezählt) |
+| Bildrate | konstant 60 fps | **60/1** (r_frame_rate = avg_frame_rate), CFR |
+| Auflösung | 1080 × 1920 (9:16) | **1080 × 1920** |
+| Video | H.264, ≥ 16 Mbit/s | **H.264 High, Level 4.2**, yuv420p, BT.709 (Matrix/Primaries/Transfer), **20,1 Mbit/s** (2-Pass, x264 preset slower, GOP 60) |
+| Audio | AAC, 48 kHz, 320 kbit/s | **AAC-LC, 48 kHz, Stereo, 323 kbit/s**, Sprache `deu` |
+| Gesamtbitrate | – | 20,4 Mbit/s |
+| Lautheit | −14 LUFS | **−14,0 LUFS** integriert, LRA 5,1 LU |
+| True Peak | ≤ −1 dBTP | **−1,6 dBTP** |
+| Clipping | keins | keins (Sample-Peak −1,6 dBFS) |
+| Sprache / Musik | Deutsch, keine Musik | 4 deutsche Sätze, 2 Stimmen; **keine Musik** |
+| A/V-Versatz | 0 | 0 ms (Video- und Audiodauer identisch, Ton ab Sample 0 angelegt) |
 
 ## 2. Frames: berechnet und gerendert
 
@@ -63,8 +77,8 @@ FINAL_SPECS
 | Flocke | Piper/VITS `de_DE-kerstin-low` | Rubberband-Tonhöhe ×1,30 (kindlicher) |
 
 Alle Modelle laufen offline und sind kostenlos. Kontrolle mit Whisper small (offline): alle vier Sätze werden in den
-Einzelaufnahmen korrekt erkannt. Im fertigen Mix werden P1, P2 und P3 korrekt erkannt; F1 erkennt Whisper als „Ist das für
-Flocker?“ (Atmo unter der zarten Stimme, Signal-Rausch-Abstand ≈ 20 dB; im Dialog-Stem allein korrekt).
+Einzelaufnahmen korrekt erkannt. Im fertigen Mix werden P1, P2 und P3 korrekt erkannt (P1 erst nach einer Clip-Gain-Korrektur, siehe 7.3); F1 erkennt
+Whisper als „Ist das für Flocker?“ (Atmo unter der zarten Stimme, Signal-Rausch-Abstand ≈ 20 dB; im Dialog-Stem allein korrekt).
 
 ## 6. Ton
 
@@ -88,15 +102,85 @@ abgehört und freigegeben), keine Feldaufnahmen. Echte Aufnahmen sind Wind und M
 | Nach AAC-Encoding (320 kbit/s): Lautheit / True Peak / LRA | −14,0 LUFS / −1,6 dBTP / 5,1 LU |
 | Clipping | keins (Sample-Peak −1,6 dBFS) |
 | Stems (summieren sich exakt zum Mix) | Dialog −11,8 LUFS · Effekte −19,6 LUFS · Atmo −25,7 LUFS |
-| Master-Limiter, maximale Absenkung | 1,9 dB (nur einzelne Transienten) |
-| Dialog-Kompressor (3:1, Soft-Knee) / Dialog-Peak-Limiter, max. Absenkung | 6,4 dB / 4,2 dB |
+| Master-Limiter, maximale Absenkung | 1,8 dB (nur einzelne Transienten) |
+| Dialog-Kompressor (3:1, Soft-Knee) / Dialog-Peak-Limiter, max. Absenkung | 6,3 dB / 4,1 dB |
+| Clip-Gain | P1: +4 dB auf das kurze „m“ von „mein“ (45 ms), siehe 7.3 |
 | Ducking unter Sprache | Effekte −7 dB, Atmo −8 dB |
 | Cues | 69 (Liste: `audio/mix/cues.json`, Produktionsskript Kap. 8) |
 | Raum | Panorama nach Bildposition (Equal-Power), kurzer Außenhall aus synthetischer Impulsantwort |
 
 ## 7. Qualitätskontrolle
 
-QC_RESULTS
+### 7.1 Technische Prüfungen (`code/qc.py`, Ergebnis in `renders/qc/qc_report.json`)
+
+| Prüfung | Methode | Ergebnis |
+|---|---|---|
+| Länge, Frames, fps | ffprobe, `-count_frames` | 15,000 s · 900 Frames · 60/1 – **bestanden** |
+| Format | ffprobe | 1080 × 1920, H.264 High L4.2, yuv420p, BT.709 – **bestanden** |
+| Bitrate | ffprobe | Video 20,1 Mbit/s (≥ 16) – **bestanden** |
+| Audio | ffprobe | AAC-LC 48 kHz, 323 kbit/s – **bestanden** |
+| Lautheit / True Peak | ffmpeg ebur128 (True Peak 4×) auf der MP4 | −14,0 LUFS / −1,6 dBTP – **bestanden** |
+| Doppelte Frames (Quelle) | PNG-Sequenz: mittlere absolute Differenz zum Vorgängerframe | 900 von 900 Frames verschieden, 0 identische Paare; kleinste Differenz 0,156 (F 745, ruhiger Moment), Median 0,98 – **bestanden** |
+| Doppelte Frames (Encode) | ffmpeg `mpdecimate` auf der MP4 | 900 behalten, 0 als Duplikat verworfen – **bestanden** |
+| A/V-Synchronität | Stream-Dauern, Startzeiten | Differenz 0 ms – **bestanden** |
+
+### 7.2 Lippensynchronität (`code/qc_lipsync.py`, Ergebnis in `renders/qc/lipsync_report.json`)
+
+Gemessen wird die tatsächlich in der Blend-Datei animierte Kieferöffnung pro Frame gegen die Lautstärke-Hüllkurve des
+Dialog-Stems (Kreuzkorrelation über ±12 Frames = ±200 ms).
+
+| Satz | Versatz Bild ↔ Ton | Korrelation | Mund offen in Sprechpausen |
+|---|---|---|---|
+| P1 „Endlich mein Eis, nur für mich.“ | **0 Frames** | 0,80 | 0 Frames |
+| P2 „Nein, mein Eis!“ | **0 Frames** | 0,70 | 0 Frames |
+| F1 „Ist das für Flocke?“ | **0 Frames** | 0,88 | 0 Frames |
+| P3 „Ein Fisch?! Abgemacht!“ | **0 Frames** | 0,69 | 0 Frames |
+
+### 7.3 Sprachverständlichkeit (Whisper small, offline, auf Ausschnitten der fertigen MP4)
+
+| Satz | Erkannt | Bewertung |
+|---|---|---|
+| P1 | „Endlich mein Eis, nur für mich.“ | korrekt |
+| P2 | „Nein, mein Eis!“ | korrekt |
+| F1 | „Ist das für Flocker?“ | Name leicht verfehlt (im Dialog-Stem und im Einzeltake korrekt „Flocke“) |
+| P3 | „Ein Fisch abgemacht.“ | korrekt |
+
+Korrektur in dieser Runde: Bei P1 hörte Whisper im Mix zunächst meist „Endlich **ein** Eis“. Ursache: Das „m“ von „mein“
+ist im TTS-Take nur ≈ 45 ms lang und geht unter Kompressor und Hall unter. Lösung wie im Dialogschnitt üblich: Clip-Gain
++4 dB nur auf diese 45 ms (`CLIP_GAIN` in `code/sound_mix.py`), danach Mix und Encode neu. Ergebnis: in 6 von 6
+unterschiedlich geschnittenen Mix-Ausschnitten „mein“; Lautheit und True Peak unverändert.
+
+### 7.4 Bildkontrolle und Rendering
+
+- Jede Einstellung wurde nach dem Rendern als Kontaktbogen durchgesehen (Schärfe, Fokus auf dem kameranahen Auge,
+  Überschneidungen, Schnitte, Lichtsprünge); Übersicht über den ganzen Film: `renders/qc/Kontaktbogen.png` (jeder 30. Frame).
+- **Neu gerendert:** Der erste Durchlauf wurde nach 29 Frames abgebrochen, weil die Farbmasken (Bauch/Gesicht) als
+  Vertex-Farben in Nahaufnahmen treppig und unscharf waren. Die Masken werden seitdem pro Pixel im Shader berechnet; alle
+  900 Frames wurden danach komplett neu gerendert. Ein Test mit Bild-Texturen schied aus: Der Cycles-Texturcache dieser
+  Blender-Version (5.3.1 als Python-Modul) las Bilddateien zu hell ein (linear 0,01 wurde ≈ 0,1).
+- **Renderzeit** des Enddurchlaufs (Cycles CPU, 4 Kerne, 7 Samples + OIDN): 16 102 s ≈ 4 h 28 min, im Mittel 17,9 s pro
+  Frame (13,0–42,5 s).
+
+| Einstellung | Frames | Ø Sekunden pro Frame |
+|---|---|---|
+| S1 Hook, Großaufnahme | 138 | 22,8 |
+| S2 Halbtotale | 195 | 14,4 |
+| S3 Nahaufnahme | 108 | 24,7 |
+| S4 Kamerafahrt | 183 | 15,6 |
+| S5 POV, tiefe Kamera | 120 | 19,0 |
+| S6 Zweier-Einstellung | 156 | 15,1 |
+
+## 7a. Abgaben
+
+| Abgabe | Pfad |
+|---|---|
+| Film | `final/Pino_und_das_Eis_1080x1920_60fps.mp4` |
+| Thumbnail (1080 × 1920) | `final/Thumbnail_1080x1920.png`: Frame 359 (S3, Pinos Schreck) mit eigener Kamera näher am Gesicht neu gerendert (128 Samples, ohne Bewegungsunschärfe, 16 bit), Titel und Sprechblase mit Pillow gesetzt (`code/thumbnail.py`) |
+| Produktionsskript | `docs/Produktionsskript.md` |
+| Charakter-Referenzen | `refs/Pino_Referenz.png`, `refs/Flocke_Referenz.png`, `refs/Groessenvergleich.png` |
+| PNG-Sequenz | `renders/Pino_und_das_Eis_PNG_1080x1920_60fps.zip`: 900 PNG (`frames/f0000.png`–`f0899.png`), 1,95 GB, `unzip -t` fehlerfrei. **Nicht im Git-Repository** (GitHub erlaubt höchstens 100 MB pro Datei); liegt nur im Arbeitsverzeichnis und lässt sich mit `code/` neu erzeugen (Rendern ≈ 4,5 h) |
+| Technischer Bericht | dieses Dokument |
+| Ton-Stems | `audio/mix/` (Mix, Dialog, Effekte, Atmo, Cue-Liste) |
 
 ## 8. Grenzen und ehrliche Einschränkungen
 
@@ -111,5 +195,9 @@ QC_RESULTS
 - **Lippensynchronität** ist visem-basiert aus der Signalanalyse (keine Phonem-Erkennung mit Zeitstempeln); Kiefer und
   Mundform folgen dem Ton frame-genau, einzelne Konsonanten sind vereinfacht.
 - **Effekte** sind modellierte Klänge (siehe 6.), keine eigenen Foley-Aufnahmen.
-- Kleine bekannte Bildpunkte: Die Lidränder wirken in manchen Close-ups leicht wie Brillenränder; in S6 ist Flocke
-  überwiegend von der Seite zu sehen.
+- Kleine bekannte Bildpunkte: Die Lidränder wirken in manchen Close-ups leicht wie Brillenränder; geschlossene Augen
+  wirken als helle Lidkugeln; in S6 ist Flocke überwiegend von der Seite zu sehen; am Anfang von S5 (etwa F 624–690)
+  ragt oben links ein weißer, stark unscharfer Fleck ins Bild (Pinos Bommel vor der tiefen Kamera).
+- **PNG-ZIP** (1,95 GB) ist wegen der GitHub-Dateigrenze nicht im Repository, siehe 7a.
+- **Prüfung durch Hören:** Alle Ton-Prüfungen sind Messungen (Lautheit, Korrelation, Spracherkennung). Ein Abhören
+  durch einen Menschen auf Kopfhörer und Handylautsprecher ersetzt das nicht.
