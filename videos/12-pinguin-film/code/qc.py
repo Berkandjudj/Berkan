@@ -37,7 +37,8 @@ pk = re.findall(r"Peak level dB:\s*(-?\d+\.?\d*)", ast)
 rep["loudness"]["sample_peak_dbfs"] = float(pk[-1]) if pk else None
 
 # Duplikate in der PNG-Sequenz (pixelgleich) und kleinste Aenderung zwischen Nachbarframes
-fr = sorted(f for f in os.listdir(os.path.join(ROOT, "renders/frames")) if f.endswith(".png"))
+FD = os.path.join(ROOT, "renders/frames")
+fr = sorted(f for f in os.listdir(FD) if f.endswith(".png") and os.path.getsize(os.path.join(FD, f)) > 0)
 hashes = {}; dups = []; prev = None; diffs = []
 for f in fr:
     im = Image.open(os.path.join(ROOT, "renders/frames", f)).convert("RGB")

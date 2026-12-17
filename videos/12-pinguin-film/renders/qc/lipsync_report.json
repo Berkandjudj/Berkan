@@ -1,0 +1,50 @@
+{
+ "P1": {
+  "figur": "Pino",
+  "frames": [
+   9,
+   126
+  ],
+  "peak_corr": 0.799,
+  "lag_frames": 0,
+  "lag_ms": 0.0,
+  "corr_at_0": 0.799,
+  "open_in_silence_frames": 0
+ },
+ "P2": {
+  "figur": "Pino",
+  "frames": [
+   345,
+   429
+  ],
+  "peak_corr": 0.701,
+  "lag_frames": 0,
+  "lag_ms": 0.0,
+  "corr_at_0": 0.701,
+  "open_in_silence_frames": 0
+ },
+ "P3": {
+  "figur": "Pino",
+  "frames": [
+   795,
+   888
+  ],
+  "peak_corr": 0.69,
+  "lag_frames": 0,
+  "lag_ms": 0.0,
+  "corr_at_0": 0.69,
+  "open_in_silence_frames": 0
+ },
+ "F1": {
+  "figur": "Flocke",
+  "frames": [
+   639,
+   713
+  ],
+  "peak_corr": 0.876,
+  "lag_frames": 0,
+  "lag_ms": 0.0,
+  "corr_at_0": 0.876,
+  "open_in_silence_frames": 0
+ }
+}
