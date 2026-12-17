@@ -79,7 +79,20 @@ Flocker?“ (Atmo unter der zarten Stimme, Signal-Rausch-Abstand ≈ 20 dB; im D
 Hinweis: Die Wyzowl-Effekte sind laut Hersteller **physikalisch modellierte, synthetisch erzeugte** Klänge (von Menschen
 abgehört und freigegeben), keine Feldaufnahmen. Echte Aufnahmen sind Wind und Meer.
 
-MIX_SPECS
+### Mix (gemessen)
+
+| Messung | Wert |
+|---|---|
+| Integrierte Lautheit Master-WAV (pyloudnorm / ffmpeg ebur128) | −14,01 LUFS / −14,0 LUFS |
+| True Peak Master-WAV (4× überabgetastet) | −1,60 dBTP |
+| Nach AAC-Encoding (320 kbit/s): Lautheit / True Peak / LRA | −14,0 LUFS / −1,6 dBTP / 5,1 LU |
+| Clipping | keins (Sample-Peak −1,6 dBFS) |
+| Stems (summieren sich exakt zum Mix) | Dialog −11,8 LUFS · Effekte −19,6 LUFS · Atmo −25,7 LUFS |
+| Master-Limiter, maximale Absenkung | 1,9 dB (nur einzelne Transienten) |
+| Dialog-Kompressor (3:1, Soft-Knee) / Dialog-Peak-Limiter, max. Absenkung | 6,4 dB / 4,2 dB |
+| Ducking unter Sprache | Effekte −7 dB, Atmo −8 dB |
+| Cues | 69 (Liste: `audio/mix/cues.json`, Produktionsskript Kap. 8) |
+| Raum | Panorama nach Bildposition (Equal-Power), kurzer Außenhall aus synthetischer Impulsantwort |
 
 ## 7. Qualitätskontrolle
 
