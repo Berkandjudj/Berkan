@@ -1,7 +1,7 @@
 """Thumbnail: ein Frame des Films in hoher Qualitaet (mehr Samples, ohne Bewegungsunschaerfe) neu gerendert,
 dann Titel per Pillow gesetzt.
 Aufruf:  python3 thumbnail.py render FILM.blend FRAME OUT_RAW.png [SAMPLES]
-         python3 thumbnail.py compose RAW.png OUT.png "ZEILE OBEN" "ZEILE UNTEN" [BUBBLE_TEXT BX BY]
+         python3 thumbnail.py compose RAW.png OUT.png "ZEILE OBEN" "ZEILE UNTEN" [BUBBLE_TEXT BX BY [TAIL_X TAIL_Y]]
 """
 import sys, os
 
@@ -36,14 +36,14 @@ def render(blend, frame, out, spp=128):
     bpy.ops.render.render(write_still=True)
     print("WROTE", out)
 
-def compose(raw, out, line1, line2, bubble=None, bx=0, by=0):
+def compose(raw, out, line1, line2, bubble=None, bx=0, by=0, tail=None):
     from PIL import Image, ImageDraw, ImageFont, ImageFilter
     im = Image.open(raw).convert("RGB")
     W, H = im.size
     # oben leicht abdunkeln, damit der Titel auf hellem Himmel lesbar bleibt
     grad = Image.new("L", (W, H), 0); gd = ImageDraw.Draw(grad)
     for y in range(int(H * 0.30)):
-        gd.line([(0, y), (W, y)], fill=int(150 * (1 - y / (H * 0.30)) ** 1.6))
+        gd.line([(0, y), (W, y)], fill=int(105 * (1 - y / (H * 0.30)) ** 1.6))
     im = Image.composite(Image.new("RGB", (W, H), (8, 14, 32)), im, grad)
     F = "/usr/share/fonts/opentype/inter/InterDisplay-Black.otf"
     def fit(text, maxw, size):
@@ -63,14 +63,23 @@ def compose(raw, out, line1, line2, bubble=None, bx=0, by=0):
     shadow = layer.split()[3].filter(ImageFilter.GaussianBlur(10))
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); sh.putalpha(shadow.point(lambda a: int(a * 0.55)))
     im = im.convert("RGBA"); im.alpha_composite(sh, (0, 10)); im.alpha_composite(layer)
-    if bubble:
+    if bubble:                                   # Sprechblase in Muetzen-Blau mit Spitze zum Schnabel
         b = Image.new("RGBA", (W, H), (0, 0, 0, 0)); bd = ImageDraw.Draw(b)
-        fb = ImageFont.truetype(F, 86); bb = fb.getbbox(bubble)
-        pw, ph = bb[2] + 80, bb[3] + 60
+        fb = fit(bubble, W - 260, 96); bb = fb.getbbox(bubble)
+        pw, ph = bb[2] + 90, bb[3] + 70
         x0, y0 = int(bx - pw / 2), int(by - ph / 2)
-        bd.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], radius=46, fill=(255, 255, 255, 245), outline=(12, 22, 54, 255), width=7)
-        bd.text((x0 + 40, y0 + 22), bubble, font=fb, fill=(220, 40, 60))
-        im.alpha_composite(b)
+        blue, navy = (48, 129, 237, 255), (12, 22, 54, 255)
+        if tail:
+            tx, ty = tail
+            poly = [(bx - 60, y0 + 10), (bx + 40, y0 + 10), (tx, ty)]
+            bd.polygon(poly, fill=blue, outline=navy, width=7)
+        bd.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], radius=ph // 2, fill=blue, outline=navy, width=7)
+        if tail:                                 # Naht zwischen Spitze und Blase uebermalen
+            bd.polygon([(bx - 52, y0 + 14), (bx + 32, y0 + 14), (tx + (bx - 10 - tx) * 0.15, ty + (y0 - ty) * 0.15)], fill=blue)
+        bd.text((x0 + 45, y0 + 30), bubble, font=fb, fill=(255, 255, 255), stroke_width=3, stroke_fill=navy)
+        sb = b.split()[3].filter(ImageFilter.GaussianBlur(12))
+        sh2 = Image.new("RGBA", (W, H), (0, 0, 0, 0)); sh2.putalpha(sb.point(lambda a: int(a * 0.45)))
+        im.alpha_composite(sh2, (0, 12)); im.alpha_composite(b)
     im.convert("RGB").save(out, optimize=True)
     print("WROTE", out, im.size)
 
@@ -80,4 +89,5 @@ if __name__ == "__main__":
         render(a[2], int(a[3]), a[4], int(a[5]) if len(a) > 5 else 128)
     else:
         bub = a[6] if len(a) > 6 else None
-        compose(a[2], a[3], a[4], a[5], bub, int(a[7]) if bub else 0, int(a[8]) if bub else 0)
+        tail = (int(a[9]), int(a[10])) if len(a) > 10 else None
+        compose(a[2], a[3], a[4], a[5], bub, int(a[7]) if bub else 0, int(a[8]) if bub else 0, tail)

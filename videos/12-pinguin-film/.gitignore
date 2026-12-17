@@ -30,3 +30,4 @@ audio/sfx_src/wyzowl/*/*.flac
 !audio/sfx_src/wyzowl/swishes-and-zips/zip-out-soft.flac
 !audio/sfx_src/wyzowl/whooshes/whoosh-medium-medium.flac
 renders/render_log.txt
+renders/thumbnail_raw.png
