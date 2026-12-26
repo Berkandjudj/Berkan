@@ -1,0 +1,41 @@
+{
+  "name": "duo-chat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Private Web-App: ein OpenAI-Modell und ein Claude-Modell erarbeiten gemeinsam eine Antwort.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.ts",
+    "password": "node scripts/password.ts",
+    "build": "vite build",
+    "demo": "vite build && node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.ts --demo",
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.ts",
+    "claude:login": "node --env-file-if-exists=.env scripts/claude-login.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node scripts/e2e.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.358",
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.10",
+    "openai": "^7.82.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

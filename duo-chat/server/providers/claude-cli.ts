@@ -1,0 +1,42 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+
+/** Nur für diese App. Die normale Claude-Code-Anmeldung auf dem Server bleibt unberührt. */
+export function claudeConfigDir(dataDir: string): string {
+  const dir = path.join(dataDir, 'claude');
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  return dir;
+}
+
+/** Unverändertes offizielles Claude-Code-Programm, das mit dem Agent SDK kommt. */
+export function claudeBinary(): string {
+  const require = createRequire(import.meta.url);
+  const exe = process.platform === 'win32' ? 'claude.exe' : 'claude';
+  for (const suffix of ['', '-musl']) {
+    try {
+      const file = require.resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}${suffix}/${exe}`);
+      if (existsSync(file)) return file;
+    } catch { /* nächste Variante */ }
+  }
+  throw new Error('Das offizielle Claude-Programm fehlt. Führe „npm install“ erneut aus.');
+}
+
+const PASS_THROUGH = [
+  'PATH', 'HOME', 'USER', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'SystemRoot', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA',
+  'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE',
+];
+
+/** Positivliste statt Vererbung, damit kein API-Schlüssel und keine fremde Sitzung den Tarifzugang ersetzt. */
+export function claudeEnv(dataDir: string, source: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const env: Record<string, string> = {
+    CLAUDE_CONFIG_DIR: claudeConfigDir(dataDir),
+    CLAUDE_CODE_MAX_RETRIES: '0',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+    // Sonst lädt eine Tarifanmeldung die in claude.ai verbundenen Connectors nach.
+    ENABLE_CLAUDEAI_MCP_SERVERS: 'false',
+  };
+  for (const key of PASS_THROUGH) if (source[key]) env[key] = source[key]!;
+  return env;
+}
