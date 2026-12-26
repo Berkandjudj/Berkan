@@ -21,7 +21,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-export function CopyButton({ text, label = 'Kopieren' }: { text: string; label?: string }) {
+export function CopyButton({ text, label = 'Kopieren' }: { text: string | (() => Promise<string>); label?: string }) {
   const [state, setState] = useState<'idle' | 'ok' | 'fail'>('idle');
   useEffect(() => {
     if (state === 'idle') return;

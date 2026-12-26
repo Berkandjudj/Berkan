@@ -21,6 +21,10 @@ npm run demo
 
 Mit `[ausfall]` oder `[limit]` im Aufgabentext spielst du einen Ausfall oder ein erreichtes Limit durch.
 
+## Simulation ohne Server
+
+`npm run build:browser-demo` baut die Simulation als eine einzelne Datei: `dist-browser/index.html`. Sie läuft ganz im Browser, auch auf dem Handy. Chats bleiben nur in diesem Browser gespeichert. Echte Konten lassen sich dort nicht verbinden.
+
 ## Live-Betrieb einrichten
 
 Lies vorher die [Zugangsprüfung](docs/ZUGANG.md). Dort steht, was die Anbieter erlauben und was offen ist.
@@ -102,4 +106,6 @@ Chats liegen unverschlüsselt in der Datenbank. „Löschen“ entfernt sie auf 
 | `npm start` | Starten nach `.env` |
 | `npm test` | Tests ohne Netz und ohne Konten |
 | `npm run typecheck` | Typen prüfen |
+| `npm run build:browser-demo` | Simulation als einzelne Datei bauen |
+| `npm run e2e:browser-demo` | Diese Datei im Browser testen |
 | `npm run e2e` | Browser-Test, braucht `npm run build` und Playwright mit Chromium |

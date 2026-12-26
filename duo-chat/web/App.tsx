@@ -7,7 +7,7 @@ import {
 import { ApiError, api, loadDraft, newKey, saveDraft, type Draft } from './api.ts';
 import { ModelSheet, SettingsSheet } from './settings.tsx';
 import { FailurePanel, Transcript, TurnTrack, jobStatusText } from './transcript.tsx';
-import { Select, Sheet } from './ui.tsx';
+import { CopyButton, Select, Sheet } from './ui.tsx';
 
 type Open = null | 'settings' | 'chats' | { model: ProviderId } | { sharing: true } | { truncation: ContextPreview } | { blocked: Blocker[] } | { remove: ChatSummary };
 const OPEN_STATUS = ['running', 'pausing', 'paused'];
@@ -321,7 +321,11 @@ function Chat({ chat, state, setState, setChat, open, setOpen, onChanged }: {
           )}
           <Transcript jobs={jobs} messages={messages} onShare={share} />
           {job && <FailurePanel job={job} busy={busy} onRetry={() => act('resume')} onSolo={(provider) => act('solo', { provider })} onSettings={() => setOpen('settings')} />}
-          {jobs.length > 0 && !active && <p className="center"><a className="btn small quiet" href={`/api/chats/${chat.id}/export.md`} download>Verlauf als Markdown exportieren</a></p>}
+          {jobs.length > 0 && !active && <div className="row exports">
+            {/* Im Link ohne Server sind Downloads gesperrt, dort bleibt das Kopieren. */}
+            {!import.meta.env.VITE_BROWSER_DEMO && <a className="btn small quiet" href={`/api/chats/${chat.id}/export.md`} download>Verlauf als Markdown exportieren</a>}
+            <CopyButton label="Verlauf kopieren" text={() => fetch(`/api/chats/${chat.id}/export.md`).then((r) => { if (!r.ok) throw new Error(); return r.text(); })} />
+          </div>}
         </div>
       </div>
 
@@ -344,12 +348,12 @@ function Chat({ chat, state, setState, setChat, open, setOpen, onChanged }: {
             <p className="note">{context.omitted.length === 1 ? 'Eine ältere Nachricht passt' : `${context.omitted.length} ältere Nachrichten passen`} nicht mehr in die nächste Anfrage. <button type="button" className="link" onClick={() => setOpen({ truncation: context })}>Ansehen</button></p>
           )}
           {error && <p role="alert" className="note error">{error}</p>}
-          <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+          <div className="composer">
             <label className="sr" htmlFor="text">Nachricht</label>
             <textarea id="text" ref={input} rows={1} value={draft.text} placeholder={placeholder} onChange={(e) => change(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !touch && !e.nativeEvent.isComposing) { e.preventDefault(); if (!closing) void send(); } }} />
-            <button className="btn primary" disabled={busy || closing || !draft.text.trim()}>Senden</button>
-          </form>
+            <button type="button" className="btn primary" disabled={busy || closing || !draft.text.trim()} onClick={() => void send()}>Senden</button>
+          </div>
         </div>
       </footer>
 

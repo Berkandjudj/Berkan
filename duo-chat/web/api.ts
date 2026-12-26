@@ -32,9 +32,11 @@ export const newKey = () => {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 };
 
-export async function copyText(text: string): Promise<boolean> {
+export async function copyText(source: string | (() => Promise<string>)): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text);
+    if (typeof source === 'string') await navigator.clipboard.writeText(source);
+    // Safari erlaubt nachgeladenen Text nur, wenn der Schreibvorgang sofort beim Tippen beginnt.
+    else await navigator.clipboard.write([new ClipboardItem({ 'text/plain': source().then((t) => new Blob([t], { type: 'text/plain' })) })]);
     return true;
   } catch {
     return false;
@@ -52,6 +54,8 @@ export function loadDraft(chatId: string): Draft {
   return { text: '', key: newKey() };
 }
 export function saveDraft(chatId: string, draft: Draft | null) {
-  if (draft?.text) localStorage.setItem(draftKey(chatId), JSON.stringify(draft));
-  else localStorage.removeItem(draftKey(chatId));
+  try {
+    if (draft?.text) localStorage.setItem(draftKey(chatId), JSON.stringify(draft));
+    else localStorage.removeItem(draftKey(chatId));
+  } catch { /* Ohne Speicher gilt der Entwurf nur bis zum Neuladen. */ }
 }

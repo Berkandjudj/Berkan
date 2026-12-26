@@ -8,6 +8,7 @@ Stand: 26. Dezember 2026, Node.js 22.24, Linux, Chromium über Playwright.
 |---|---|
 | `npm test` | 47 von 47 bestanden |
 | `npm run e2e`, 390 Pixel hell und Desktop dunkel | 13 von 13 Abläufen bestanden |
+| `npm run e2e:browser-demo`, Simulation ohne Server, 390 Pixel | mit und ohne Browser-Speicher bestanden |
 | `npm run typecheck` | ohne Fehler |
 | `npm audit` | keine bekannten Schwachstellen |
 | Installation nach README in einer frischen Kopie | Simulation startet |

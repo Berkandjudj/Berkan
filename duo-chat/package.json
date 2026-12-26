@@ -12,6 +12,8 @@
     "password": "node scripts/password.ts",
     "build": "vite build",
     "demo": "vite build && node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.ts --demo",
+    "build:browser-demo": "node scripts/build-browser-demo.ts",
+    "e2e:browser-demo": "node scripts/e2e-browser-demo.ts",
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.ts",
     "claude:login": "node --env-file-if-exists=.env scripts/claude-login.ts",
     "typecheck": "tsc --noEmit",
