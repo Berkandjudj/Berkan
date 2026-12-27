@@ -29,6 +29,8 @@ Die Seiten unter developers.openai.com waren aus der Entwicklungsumgebung nicht 
 - [Artikel 15036540](https://support.claude.com/en/articles/15036540): Mit Tarifanmeldung zählt das Agent SDK auf die Limits des Abos.
 - [Rechtliche Hinweise](https://code.claude.com/docs/en/legal-and-compliance): Die Tarifanmeldung ist für Claude Code und eigene Anthropic-Anwendungen gedacht. Wer Produkte oder Dienste baut, soll API-Schlüssel verwenden. Fremde Apps dürfen keine Claude-Anmeldung anbieten und keine Anmeldedaten einsammeln oder speichern.
 - Ob eine App für genau einen Nutzer auf eigenem Server ein solches Produkt ist, steht dort nicht. Im Zweifel frag den Support von Anthropic.
+- Der Knopf „Mit Claude anmelden“ startet nur das unveränderte offizielle Programm. Anmeldung und Zugangsdaten bleiben bei ihm.
+- In der Seite auf claude.ai läuft Claude über die dafür vorgesehene Funktion der Plattform, mit Zustimmung des Betrachters.
 - Gib die App nicht an andere weiter. Dann gelten die Verbote für fremde Apps.
 
 **Abweichung vom Auftrag:** Die Claude-Zugangsdaten liegen nicht verschlüsselt in der App-Datenbank, weil Anthropic das Speichern durch fremde Apps untersagt. Das offizielle Programm verwahrt sie selbst unter `data/claude`, auf Linux in einer Datei mit Rechten nur für deinen Benutzer. Lege den Ordner auf eine verschlüsselte Festplatte.

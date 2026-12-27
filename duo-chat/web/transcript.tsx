@@ -1,35 +1,20 @@
 import { memo, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { PROVIDER_LABEL, otherProvider, planSteps, type Job, type Message, type ProviderId } from '../shared/types.ts';
-import { CopyButton } from './ui.tsx';
+import { ACCOUNT_LABEL, otherProvider, type Job, type Message, type ProviderId } from '../shared/types.ts';
+import { CopyButton, Icon } from './ui.tsx';
 
-const nameOf = (p: Message['author'] | Message['target']) => (p === 'user' ? 'Du' : p === 'both' ? 'beide' : PROVIDER_LABEL[p]);
+const nameOf = (p: Message['author'] | Message['target']) => (p === 'user' ? 'Du' : p === 'both' ? 'beide' : ACCOUNT_LABEL[p]);
 
 export function jobStatusText(job: Job, messages: Message[]): string {
-  const writing = messages.filter((m) => m.jobId === job.id && m.status === 'running').map((m) => PROVIDER_LABEL[m.author as ProviderId]);
+  const writing = messages.filter((m) => m.jobId === job.id && m.status === 'running').map((m) => ACCOUNT_LABEL[m.author as ProviderId]);
   const who = writing.length === 2 ? 'Beide schreiben gleichzeitig' : writing.length ? `${writing[0]} schreibt` : 'Nächster Beitrag startet';
   if (job.status === 'done') return job.soloProvider ? 'Fertig, als Einzelantwort' : 'Fertig';
   if (job.status === 'stopped') return 'Gestoppt';
   if (job.status === 'paused') return 'Pausiert';
+  if (job.phase === 'opening' && job.status === 'running') return who;
   const phase = job.phase === 'opening' ? 'Einstieg' : job.phase === 'discussion' ? `Runde ${job.round} von ${job.config.rounds}` : job.phase === 'final' ? 'Abschluss' : 'Antwort';
   return job.status === 'pausing' ? `${phase}: Pause nach diesem Beitrag` : `${phase}: ${who}`;
-}
-
-/** Zeigt jeden geplanten Zug als Feld in der Farbe des Modells. */
-export function TurnTrack({ job, messages }: { job: Job; messages: Message[] }) {
-  if (job.config.mode === 'direct') return null;
-  const own = messages.filter((m) => m.jobId === job.id);
-  const ended = job.status === 'done' || job.status === 'stopped' || job.summarize || job.soloProvider !== null;
-  return (
-    <ol className="track" aria-hidden="true">
-      {planSteps(job).map((s) => {
-        const m = own.filter((x) => x.stepKey === s.key).at(-1);
-        const state = m?.status ?? (ended && (s.kind !== 'final' || job.status === 'stopped') ? 'skipped' : 'open');
-        return <li key={s.key} className={`voice-${s.provider} ${state} ${s.kind}`} />;
-      })}
-    </ol>
-  );
 }
 
 const Text = memo(function Text({ text }: { text: string }) {
@@ -54,32 +39,31 @@ interface ItemProps { m: Message; number: number; reply: { id: string; number: n
 const Item = memo(function Item({ m, number, reply, job, onShare }: ItemProps) {
   const result = m.kind === 'final' || m.kind === 'direct';
   const goTo = () => document.getElementById(`m-${reply!.id}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
-  const heading = m.kind === 'final' ? (job.soloProvider ? `Einzelantwort von ${nameOf(m.author)}` : 'Gemeinsames Ergebnis') : m.kind === 'direct' ? `Antwort von ${nameOf(m.author)}` : null;
+  const heading = m.kind === 'final' ? (job.soloProvider ? `Einzelantwort von ${nameOf(m.author)}` : 'Gemeinsames Ergebnis') : null;
   const shareable = m.status === 'complete' && (result || m.author === 'user');
+  const mine = m.author === 'user';
   return (
     <article id={`m-${m.id}`} tabIndex={-1} aria-label={`Beitrag ${number}, ${nameOf(m.author)}`}
-      className={`item ${m.author === 'user' ? 'user' : `voice-${m.author}`} slot-${m.slot ?? 'none'} ${result ? 'result' : ''} ${m.status}`}>
+      className={`item ${mine ? 'user' : `voice-${m.author}`} ${result ? 'result' : ''} ${m.status}`}>
       {heading && <h3>{heading}</h3>}
-      <header>
-        <strong>{nameOf(m.author)} an {m.target === 'user' ? 'dich' : nameOf(m.target)}</strong>
+      <header className={mine ? 'sr' : ''}>
+        <strong>{nameOf(m.author)}</strong> an {m.target === 'user' ? 'dich' : nameOf(m.target)}
+        {!mine && <>, <code>{m.modelServed ?? m.modelRequested}</code></>}
         <span className="state">{m.kind === 'addition' ? 'Ergänzung' : STATUS[m.status]}</span>
       </header>
-      {m.author !== 'user' && (
-        <p className="meta">
-          {number}. Beitrag{m.round > 0 && `, Runde ${m.round}`}. Modell <code>{m.modelServed ?? m.modelRequested}</code>
-          {reply && m.kind === 'turn' && <button type="button" className="link" onClick={goTo}>Antwortet auf Beitrag {reply.number}</button>}
-        </p>
-      )}
-      {m.author === 'user' ? <p className="plain">{m.text}</p> : m.text ? <Text text={m.text} /> : m.status === 'running' && <p className="wait">Wartet auf die ersten Worte</p>}
+      {mine ? <p className="plain">{m.text}</p> : m.text ? <Text text={m.text} /> : m.status === 'running' && <p className="wait">Denkt nach</p>}
       {m.errorText && <p className="note error">{m.errorText}{m.text && ' Der Text oben ist unvollständig und geht nicht ins Gespräch ein.'}</p>}
       {m.text && m.status !== 'running' && (
         <footer>
           <CopyButton text={m.text} />
-          {shareable && (
-            <button type="button" className="btn small quiet" aria-pressed={m.shared} onClick={() => onShare(m)}>
-              {m.shared ? 'Für Rückfragen freigegeben' : 'Von Rückfragen ausgeschlossen'}
-            </button>
+          {shareable && !m.shared && <button type="button" className="btn small quiet" onClick={() => onShare(m)}>Wird nicht mitgeschickt</button>}
+          {shareable && m.shared && (
+            <details className="more">
+              <summary className="btn small quiet" aria-label="Mehr zu diesem Beitrag"><Icon name="more" /></summary>
+              <button type="button" className="btn small quiet" onClick={() => onShare(m)}>Bei Rückfragen nicht mitschicken</button>
+            </details>
           )}
+          {reply && m.kind === 'turn' && <button type="button" className="btn small quiet" onClick={goTo}>Antwort auf Beitrag {reply.number}</button>}
         </footer>
       )}
     </article>
@@ -95,17 +79,18 @@ export function Transcript({ jobs, messages, onShare }: { jobs: Job[]; messages:
     <Item key={m.id} m={m} job={job} number={numbers.get(m.id)!} onShare={onShare}
       reply={m.replyToId && numbers.has(m.replyToId) ? { id: m.replyToId, number: numbers.get(m.replyToId)! } : null} />
   );
-  return jobs.map((job, i) => {
+  return jobs.map((job) => {
     const own = visible.filter((m) => m.jobId === job.id);
     const talk = own.filter((m) => ['opening', 'turn', 'addition'].includes(m.kind));
-    const latest = i === jobs.length - 1;
-    const open = opened[job.id] ?? latest;
+    // Wie ein normaler Chat: Sobald das Ergebnis kommt, klappt das Gespräch dahinter ein.
+    const hasResult = own.some((m) => m.kind === 'final');
+    const open = opened[job.id] ?? !hasResult;
     return (
       <section key={job.id} className="job">
         {own.filter((m) => m.kind === 'task').map((m) => item(m, job))}
-        {talk.length > 0 && !latest && (
+        {talk.length > 0 && hasResult && (
           <button type="button" className="btn small quiet fold" aria-expanded={open} onClick={() => setOpened({ ...opened, [job.id]: !open })}>
-            {open ? 'Dialog einklappen' : `Dialog mit ${talk.length} Beiträgen anzeigen`}
+            {open ? 'Gespräch ausblenden' : `Gespräch ansehen (${talk.length} Beiträge)`}<Icon name="down" />
           </button>
         )}
         {open && talk.map((m) => item(m, job))}
@@ -124,11 +109,11 @@ export function FailurePanel({ job, busy, onRetry, onSolo, onSettings }: { job: 
   return (
     <section className="failure" aria-label="Unterbrechung">
       <h3>{job.pause!.text}</h3>
-      {failures.map((f) => <p key={f.stepKey}>{PROVIDER_LABEL[f.provider]}: {f.text}</p>)}
+      {failures.map((f) => <p key={f.stepKey}>{ACCOUNT_LABEL[f.provider]}: {f.text}</p>)}
       <p className="hint">Fertige Beiträge bleiben erhalten. Eine Wiederholung zählt als neue Anfrage auf deinen Tarif.</p>
       <div className="row">
         <button type="button" className="btn primary" disabled={busy} onClick={onRetry}>Fehlenden Beitrag wiederholen</button>
-        {alternative && <button type="button" className="btn" disabled={busy} onClick={() => onSolo(alternative)}>Einzelantwort von {PROVIDER_LABEL[alternative]} verwenden</button>}
+        {alternative && <button type="button" className="btn" disabled={busy} onClick={() => onSolo(alternative)}>Einzelantwort von {ACCOUNT_LABEL[alternative]} verwenden</button>}
         <button type="button" className="btn quiet" onClick={onSettings}>Konten prüfen</button>
       </div>
     </section>

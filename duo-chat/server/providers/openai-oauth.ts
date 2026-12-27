@@ -85,7 +85,7 @@ export class OpenAIOAuth {
         () => res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page('ChatGPT ist verbunden', 'Du kannst dieses Fenster schließen und zu Duo Chat zurückkehren.')),
         (err) => {
           log.error('ChatGPT-Anmeldung fehlgeschlagen', err);
-          res.writeHead(400, { 'content-type': 'text/html; charset=utf-8' }).end(page('Anmeldung nicht abgeschlossen', 'Starte sie in Duo Chat unter „Einstellungen“ erneut. Der Grund steht im Server-Protokoll.'));
+          res.writeHead(400, { 'content-type': 'text/html; charset=utf-8' }).end(page('Anmeldung nicht abgeschlossen', 'Starte sie in Duo Chat unter „Konten“ erneut. Der Grund steht im Server-Protokoll.'));
         },
       );
     });

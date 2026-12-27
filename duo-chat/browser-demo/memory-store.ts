@@ -12,9 +12,10 @@ interface Data {
   connections: Partial<Record<ProviderId, ConnectionRow>>;
   credentials: Partial<Record<ProviderId, unknown>>;
   meta: Record<string, string>;
+  checks: Record<string, { ok: boolean; reason: string | null }>;
 }
 
-const empty = (): Data => ({ chats: [], jobs: [], messages: [], connections: {}, credentials: {}, meta: {} });
+const empty = (): Data => ({ chats: [], jobs: [], messages: [], connections: {}, credentials: {}, meta: {}, checks: {} });
 
 /** Ersatz für die SQLite-Ablage, damit die Simulation ohne Server im Browser läuft. */
 class MemoryStore {
@@ -89,8 +90,11 @@ class MemoryStore {
   saveCredential(provider: ProviderId, value: unknown) { this.data.credentials[provider] = value; this.changed(); }
   loadCredential<T>(provider: ProviderId): T | null { return (this.data.credentials[provider] as T) ?? null; }
   deleteCredential(provider: ProviderId) { delete this.data.credentials[provider]; this.changed(); }
-  saveModelCheck() { /* Simulierte Modelle gelten immer als geprüft. */ }
-  modelChecks() { return new Map<string, { ok: boolean; reason: string | null }>(); }
+  saveModelCheck(_provider: ProviderId, modelId: string, connectionId: string, ok: boolean, reason: string | null) { this.data.checks[`${connectionId} ${modelId}`] = { ok, reason }; this.changed(); }
+  modelChecks(_provider: ProviderId, connectionId: string | null) {
+    const own = Object.entries(this.data.checks).filter(([k]) => k.startsWith(`${connectionId} `));
+    return new Map(own.map(([k, v]) => [k.slice(k.indexOf(' ') + 1), v]));
+  }
 
   getMeta(key: string): string | null { return this.data.meta[key] ?? null; }
   setMeta(key: string, value: string) { this.data.meta[key] = value; this.changed(); }

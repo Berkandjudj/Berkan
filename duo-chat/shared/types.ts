@@ -130,6 +130,8 @@ export interface ModelView {
 export interface ConnectionView {
   provider: ProviderId;
   simulated: boolean;
+  /** Der Nutzer muss die Tarifbedingungen selbst bestätigen. */
+  needsTerms: boolean;
   connectionId: string | null;
   account: { state: AccountState; label: string | null; text: string };
   release: { state: ReleaseState; text: string; confirmedAt: number | null };
@@ -156,6 +158,8 @@ export interface AppState {
 export type ConnectStep =
   | { kind: 'done' }
   | { kind: 'url'; url: string; text: string }
+  /** Das offizielle Programm hat die Anmeldung selbst im Browser geöffnet. */
+  | { kind: 'external'; command: string; text: string }
   | { kind: 'command'; command: string; text: string };
 
 export type StreamEvent =

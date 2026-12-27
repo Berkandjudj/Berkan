@@ -1,25 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  ACCOUNT_LABEL, PROVIDERS, PROVIDER_LABEL,
-  type AppState, type ConnectStep, type ConnectionView, type LengthHint, type ModelSettings, type ModelView, type ProviderId,
+  ACCOUNT_LABEL, PROVIDERS,
+  type AppState, type ChatConfig, type ConnectStep, type ConnectionView, type LengthHint, type ModelView, type ProviderId,
 } from '../shared/types.ts';
 import { ApiError, api } from './api.ts';
-import { CopyButton, Select, Sheet } from './ui.tsx';
+import { Chips, CopyButton, Icon, Sheet } from './ui.tsx';
 
+/** Der Link ohne Server: Claude läuft dort über das eigene Konto, ChatGPT nur als Beispiel. */
+export const IN_LINK = !!import.meta.env.VITE_BROWSER_DEMO;
+const AT_COMPUTER = ['127.0.0.1', 'localhost'].includes(location.hostname);
 const EFFORT: Record<string, string> = { minimal: 'Minimal', none: 'Aus', low: 'Niedrig', medium: 'Mittel', high: 'Hoch', xhigh: 'Sehr hoch', max: 'Maximal' };
 const time = (ms: number) => new Date(ms).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 const message = (err: unknown) => (err instanceof ApiError ? err.message : 'Das hat nicht geklappt.');
 
-const DOCS: Record<ProviderId, { href: string; label: string }[]> = {
-  openai: [
-    { href: 'https://developers.openai.com/siwc/quickstart', label: 'Sign in with ChatGPT' },
-    { href: 'https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms', label: 'Betrieb auf eigenem Server' },
-  ],
-  anthropic: [
-    { href: 'https://support.claude.com/en/articles/15036540', label: 'Agent SDK mit Claude-Tarif' },
-    { href: 'https://code.claude.com/docs/en/legal-and-compliance', label: 'Bedingungen für Anmeldungen' },
-  ],
+const DOCS: Record<ProviderId, { href: string; label: string }> = {
+  openai: { href: 'https://developers.openai.com/siwc/quickstart', label: 'Bedingungen von OpenAI' },
+  anthropic: { href: 'https://code.claude.com/docs/en/legal-and-compliance', label: 'Bedingungen von Anthropic' },
 };
+
+export const isLinked = (c: ConnectionView) => c.account.state === 'connected' && !c.simulated;
+const usable = (c: ConnectionView) => c.account.state === 'connected' && c.release.state === 'granted';
 
 function Account({ c, onState }: { c: ConnectionView; onState: (s: AppState) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -28,6 +28,16 @@ function Account({ c, onState }: { c: ConnectionView; onState: (s: AppState) => 
   const [confirmCut, setConfirmCut] = useState(false);
   const name = ACCOUNT_LABEL[c.provider];
   const connected = c.account.state === 'connected';
+  // Im Link steht Claude anfangs auf Beispielantworten und lässt sich echt verknüpfen.
+  const example = IN_LINK && c.simulated;
+  const waiting = !!step && step.kind !== 'done' && !connected;
+
+  // Die Anmeldung endet in einem anderen Fenster. Deshalb kurz nachfragen, bis sie da ist.
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => { api<AppState>('GET', '/api/state').then(onState, () => {}); }, 2000);
+    return () => clearInterval(t);
+  }, [waiting]);
 
   const act = async (label: string, fn: () => Promise<string | null>) => {
     setBusy(label);
@@ -41,18 +51,28 @@ function Account({ c, onState }: { c: ConnectionView; onState: (s: AppState) => 
       setBusy(null);
     }
   };
-  const connect = () => act('connect', async () => {
-    const r = await api<{ step: ConnectStep; state: AppState }>('POST', `/api/providers/${c.provider}/connect`);
-    setStep(r.step);
-    onState(r.state);
-    return r.step.kind === 'done' ? 'Verbunden.' : null;
-  });
+  const connect = () => {
+    // Das Fenster muss sofort beim Tippen aufgehen, sonst blockiert es der Browser.
+    const tab = c.provider === 'openai' && !c.simulated && !IN_LINK ? window.open('', '_blank') : null;
+    return act('connect', async () => {
+      try {
+        const r = await api<{ step: ConnectStep; state: AppState }>('POST', `/api/providers/${c.provider}/connect`);
+        if (tab) { if (r.step.kind === 'url') { tab.opener = null; tab.location.href = r.step.url; } else tab.close(); }
+        setStep(r.step);
+        onState(r.state);
+        return r.step.kind === 'done' ? `${name} ist verknüpft.` : null;
+      } catch (err) {
+        tab?.close();
+        throw err;
+      }
+    });
+  };
   const check = () => act('check', async () => {
     const s = await api<AppState>('POST', `/api/providers/${c.provider}/check`);
     onState(s);
     const now = s.connections[c.provider];
     if (now.account.state === 'connected') setStep(null);
-    return now.modelsError ?? `Geprüft. ${now.models.length} Modelle gefunden.`;
+    return now.modelsError ?? (now.account.state === 'connected' ? `Alles da. ${now.models.length} Modelle gefunden.` : now.account.text);
   });
   const disconnect = () => act('disconnect', async () => {
     const r = await api<{ result: { text: string }; state: AppState }>('POST', `/api/providers/${c.provider}/disconnect`);
@@ -66,128 +86,178 @@ function Account({ c, onState }: { c: ConnectionView; onState: (s: AppState) => 
     return null;
   });
 
-  const RELEASE = { granted: 'Freigegeben', unconfirmed: 'Bestätigung fehlt', missing: 'Nicht freigegeben', unknown: 'Unbekannt' };
-  const ACCOUNT = { connected: 'Angemeldet', disconnected: 'Nicht angemeldet', expired: 'Abgelaufen' };
+  const status = example ? 'Beispielantworten' : { connected: 'Verknüpft', disconnected: 'Nicht verknüpft', expired: 'Abgelaufen' }[c.account.state];
+  const terms = c.needsTerms && (
+    <label className="check">
+      <input type="checkbox" checked={c.release.confirmedAt !== null} disabled={busy !== null} onChange={(e) => void confirm(e.target.checked)} />
+      <span>Mein Tarif erlaubt diese private App. Ich habe die <a href={DOCS[c.provider].href} target="_blank" rel="noreferrer">{DOCS[c.provider].label}</a> geprüft.</span>
+    </label>
+  );
+  const login = (primary: boolean) => (
+    <button type="button" className={`btn ${primary ? 'primary' : ''}`} disabled={busy !== null || (c.needsTerms && c.release.confirmedAt === null)} onClick={connect}>
+      {busy === 'connect' ? 'Startet' : connected && !example ? 'Neu anmelden' : `Mit ${name} anmelden`}
+    </button>
+  );
   return (
     <section className={`account voice-${c.provider}`} aria-label={`Konto ${name}`}>
-      <h3>{name}</h3>
-      <dl>
-        <div><dt>Konto</dt><dd><strong>{ACCOUNT[c.account.state]}</strong>{c.account.label && <> als {c.account.label}</>}<p>{c.account.text}</p></dd></div>
-        <div><dt>Modellnutzung</dt><dd><strong>{RELEASE[c.release.state]}</strong><p>{c.release.text}</p></dd></div>
-        <div><dt>Nutzungslimit</dt><dd><strong>{c.limit.reached ? 'Erreicht' : 'Frei'}</strong><p>{c.limit.text}{c.limit.until ? ` Wieder frei ab ${time(c.limit.until)}.` : ''}</p></dd></div>
-      </dl>
-      {!c.simulated && (
-        <>
-          <p className="hint">Nachlesen: {DOCS[c.provider].map((d, i) => <span key={d.href}>{i > 0 && ', '}<a href={d.href} target="_blank" rel="noreferrer">{d.label}</a></span>)}</p>
-          {connected && ['granted', 'unconfirmed'].includes(c.release.state) && (
-            <label className="check">
-              <input type="checkbox" checked={c.release.confirmedAt !== null} disabled={busy !== null} onChange={(e) => void confirm(e.target.checked)} />
-              <span>Ich habe geprüft, dass mein Tarif diese private App auf meinem Server erlaubt.</span>
-            </label>
-          )}
-        </>
-      )}
-      {step && step.kind !== 'done' && !connected && (
+      <header><h3>{name}</h3><span className={connected && !example ? 'on' : ''}>{status}</span></header>
+      {connected && !example && c.account.label && <p className="hint">{c.account.label}</p>}
+      {IN_LINK && c.provider === 'openai'
+        ? <p className="hint">ChatGPT lässt sich in diesem Link nicht verknüpfen. Dafür muss Duo Chat auf deinem Computer laufen.</p>
+        : (!connected || example) && (
+          !c.simulated && !IN_LINK && !AT_COMPUTER
+            ? <p className="hint">Öffne Duo Chat einmal im Browser des Computers, auf dem es läuft, und melde dich dort an. Danach bleibt {name} auch hier verknüpft.</p>
+            : <>
+                {example && <p className="hint">Nutzt dein eigenes Claude-Konto, mit dem du hier angemeldet bist. Claude fragt dich beim ersten Mal um Erlaubnis.</p>}
+                {terms}
+                {login(true)}
+              </>
+        )}
+      {waiting && (
         <div className="connect-step">
           <p>{step.text}</p>
-          {step.kind === 'command' && <p className="row"><code>{step.command}</code><CopyButton text={step.command} /></p>}
-          {step.kind === 'url' && <p className="row"><a className="btn" href={step.url} target="_blank" rel="noreferrer">Anmeldung öffnen</a><CopyButton text={step.url} label="Link kopieren" /></p>}
+          {step.kind === 'url' && <p className="row"><a className="btn small" href={step.url} target="_blank" rel="noreferrer">Fenster erneut öffnen</a></p>}
+          {step.kind === 'external' && <p className="hint">Kein Fenster zu sehen? Führe im Ordner der App <code>{step.command}</code> aus.</p>}
+          {step.kind === 'command' && <p className="row"><code>{step.command}</code><CopyButton text={step.command} label="Kopieren" /></p>}
         </div>
       )}
-      <div className="row">
-        <button type="button" className="btn" disabled={busy !== null} onClick={connect}>{busy === 'connect' ? 'Startet' : c.account.state === 'disconnected' ? 'Verbinden' : 'Erneuern'}</button>
-        <button type="button" className="btn" disabled={busy !== null} onClick={check}>{busy === 'check' ? 'Prüft' : 'Prüfen'}</button>
-        {c.account.state !== 'disconnected' && !confirmCut && <button type="button" className="btn danger" disabled={busy !== null} onClick={() => setConfirmCut(true)}>Trennen</button>}
-      </div>
+      {connected && !example && terms}
+      {connected && c.release.state === 'missing' && <p className="note error">{c.release.text}</p>}
+      {c.limit.reached && <p className="note error">{c.limit.text}{c.limit.until ? ` Wieder frei ab ${time(c.limit.until)}.` : ''}</p>}
+      {(connected || waiting || c.account.state === 'expired') && !example && !confirmCut && !(IN_LINK && c.provider === 'openai') && (
+        <div className="row">
+          <button type="button" className="btn small" disabled={busy !== null} onClick={check}>{busy === 'check' ? 'Prüft' : 'Prüfen'}</button>
+          {c.account.state !== 'disconnected' && <button type="button" className="btn small danger" disabled={busy !== null} onClick={() => setConfirmCut(true)}>Trennen</button>}
+        </div>
+      )}
       {confirmCut && (
         <div className="connect-step">
-          <p>{name} trennen? Die Zugangsdaten dieses Kontos werden hier gelöscht. Das andere Konto bleibt verbunden.</p>
+          <p>{name} trennen? {IN_LINK ? 'Danach siehst du wieder Beispielantworten.' : 'Die Zugangsdaten werden hier gelöscht. Das andere Konto bleibt verknüpft.'}</p>
           <p className="row">
-            <button type="button" className="btn danger" disabled={busy !== null} onClick={disconnect}>{name} trennen</button>
-            <button type="button" className="btn quiet" onClick={() => setConfirmCut(false)}>Abbrechen</button>
+            <button type="button" className="btn small danger" disabled={busy !== null} onClick={disconnect}>{name} trennen</button>
+            <button type="button" className="btn small quiet" onClick={() => setConfirmCut(false)}>Abbrechen</button>
           </p>
         </div>
       )}
       {note && <p role="status" className={note.error ? 'note error' : 'note'}>{note.text}</p>}
+      {connected && !example && !(IN_LINK && c.provider === 'openai') && (
+        <details>
+          <summary>Details</summary>
+          <dl>
+            <div><dt>Konto</dt><dd>{c.account.text}</dd></div>
+            <div><dt>Modellnutzung</dt><dd>{c.release.text}</dd></div>
+            <div><dt>Limit</dt><dd>{c.limit.text}</dd></div>
+          </dl>
+          {!IN_LINK && AT_COMPUTER && login(false)}
+        </details>
+      )}
     </section>
   );
 }
 
-export function SettingsSheet({ state, onState, onClose, onLogout }: { state: AppState; onState: (s: AppState) => void; onClose: () => void; onLogout: () => void }) {
+export function AccountsSheet({ state, onState, onClose, onLogout }: { state: AppState; onState: (s: AppState) => void; onClose: () => void; onLogout: () => void }) {
   return (
-    <Sheet title="Einstellungen" onClose={onClose}>
-      {state.demo && <p className="note">Du nutzt die Simulation. Hier verbindest du keine echten Konten. Die README beschreibt den Live-Betrieb.</p>}
+    <Sheet title="Konten" onClose={onClose}>
+      {state.demo && !IN_LINK && <p className="note">Das ist die Simulation. Die Anmeldung hier ist nur ein Beispiel. Echte Konten verknüpfst du im Live-Betrieb.</p>}
       {state.warnings.map((w) => <p key={w} className="note error">{w}</p>)}
       {PROVIDERS.map((p) => <Account key={p} c={state.connections[p]} onState={onState} />)}
-      <p className="hint">Die App nutzt nur Tarifzugänge. Sie aktiviert keine bezahlte API und löst keine Käufe aus.</p>
+      <p className="hint">{IN_LINK ? 'Echte Claude-Antworten zählen auf deine Claude-Nutzung.' : 'Es laufen nur deine Tarife. Eine bezahlte API schaltet die App nie ein.'}</p>
       {state.loginEnabled && <button type="button" className="btn" onClick={onLogout}>Von der App abmelden</button>}
     </Sheet>
   );
 }
 
-export function ModelSheet({ connection, settings, onChange, onState, onClose, onSettings }: {
-  connection: ConnectionView; settings: ModelSettings; onChange: (s: ModelSettings) => void;
-  onState: (s: AppState) => void; onClose: () => void; onSettings: () => void;
-}) {
+const modelName = (c: ConnectionView, id: string | null) => c.models.find((m) => m.id === id)?.label ?? null;
+export const shownProviders = (config: ChatConfig): ProviderId[] => (config.mode === 'direct' ? [config.directProvider] : [...PROVIDERS]);
+
+/** Kurzer Text für den Knopf an der Eingabeleiste, etwa „Astra + Opus“. */
+export function choiceLabel(state: AppState, config: ChatConfig): string {
+  const names = shownProviders(config).map((p) => modelName(state.connections[p], config.models[p].modelId));
+  if (names.some((n) => !n)) return 'Modell wählen';
+  const p = config.directProvider;
+  const effort = config.mode === 'direct' ? config.models[p].effort : null;
+  return names.join(' + ') + (effort ? `, ${EFFORT[effort] ?? effort}` : '');
+}
+
+function Models({ c, config, onConfig, onState, onAccounts }: { c: ConnectionView; config: ChatConfig; onConfig: (c: ChatConfig) => void; onState: (s: AppState) => void; onAccounts: () => void }) {
   const [probing, setProbing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { provider } = connection;
-  const current = connection.models.find((m) => m.id === settings.modelId);
-  const usable = connection.account.state === 'connected' && connection.release.state === 'granted';
-
-  const choose = (m: ModelView) => onChange({ ...settings, modelId: m.id, effort: settings.effort && m.efforts.includes(settings.effort) ? settings.effort : null });
-  const probe = async (m: ModelView) => {
+  const settings = config.models[c.provider];
+  const current = c.models.find((m) => m.id === settings.modelId);
+  const set = (patch: Partial<typeof settings>) => onConfig({ ...config, models: { ...config.models, [c.provider]: { ...settings, ...patch } } });
+  const choose = (m: ModelView) => set({ modelId: m.id, effort: settings.effort && m.efforts.includes(settings.effort) ? settings.effort : null });
+  // Ungeprüfte Modelle prüft der erste Tipp mit einer kurzen echten Anfrage.
+  const pick = async (m: ModelView) => {
+    if (m.state === 'verified') return choose(m);
     setProbing(m.id);
     setError(null);
     try {
-      const s = await api<AppState>('POST', `/api/providers/${provider}/probe`, { modelId: m.id });
+      const s = await api<AppState>('POST', `/api/providers/${c.provider}/probe`, { modelId: m.id });
       onState(s);
-      const now = s.connections[provider].models.find((x) => x.id === m.id);
+      const now = s.connections[c.provider].models.find((x) => x.id === m.id);
       if (now?.state === 'verified') choose(now);
     } catch (err) {
       setError(message(err));
-      onState(await api<AppState>('GET', '/api/state').catch(() => Promise.reject(err)));
+      api<AppState>('GET', '/api/state').then(onState, () => {});
     } finally {
       setProbing(null);
     }
   };
-
-  return (
-    <Sheet title={`Modell von ${PROVIDER_LABEL[provider]}`} onClose={onClose}>
-      {!usable && (
-        <div className="note error">
-          <p>{connection.account.state !== 'connected' ? connection.account.text : connection.release.text}</p>
-          <button type="button" className="btn" onClick={onSettings}>Einstellungen öffnen</button>
-        </div>
-      )}
-      {settings.modelId && !current && <p className="note error">Dein bisheriges Modell „{settings.modelId}“ steht nicht mehr in der Liste deines Kontos. Wähle selbst ein anderes.</p>}
-      {connection.modelsError && <p className="note error">{connection.modelsError}</p>}
-      {usable && !connection.models.length && !connection.modelsError && <p className="hint">Dein Konto meldet keine Textmodelle.</p>}
-      <fieldset className="models">
-        <legend>Verfügbare Modelle</legend>
-        {connection.models.map((m) => (
-          <div key={m.id} className={`model ${m.state}`}>
-            <label>
-              <input type="radio" name="model" checked={m.id === settings.modelId} disabled={m.state !== 'verified'} onChange={() => choose(m)} />
-              <span><strong>{m.label}</strong><code>{m.id}</code>
-                {m.description && <small>{m.description}</small>}
-                {m.state === 'listed' && <small>Kennung bestätigt, Aufruf noch nicht geprüft.</small>}
-                {m.state === 'blocked' && <small>Gesperrt: {m.reason}</small>}
-              </span>
-            </label>
-            {m.state !== 'verified' && <button type="button" className="btn small" disabled={!usable || probing !== null} onClick={() => void probe(m)}>{probing === m.id ? 'Prüft' : 'Prüfen'}</button>}
-          </div>
-        ))}
-      </fieldset>
-      {connection.models.some((m) => m.state === 'listed') && <p className="hint">„Prüfen“ schickt eine sehr kurze Testanfrage über deinen Tarif.</p>}
-      {error && <p role="status" className="note error">{error}</p>}
-      <div className="fields">
-        {current && current.efforts.length > 0
-          ? <Select label="Denkaufwand" value={settings.effort ?? ''} options={[{ value: '', label: 'Vorgabe des Modells' }, ...current.efforts.map((e) => ({ value: e, label: EFFORT[e] ?? e }))]} onChange={(v) => onChange({ ...settings, effort: v || null })} />
-          : <p className="hint">Denkaufwand: Das gewählte Modell meldet keine Stufen.</p>}
-        <Select<LengthHint> label="Ausgabelänge" value={settings.length} options={[{ value: 'kurz', label: 'Kurz' }, { value: 'mittel', label: 'Mittel' }, { value: 'ausführlich', label: 'Ausführlich' }]} onChange={(length) => onChange({ ...settings, length })} />
-        <p className="hint">Die Länge geht als Vorgabe an das Modell. Eine feste Grenze gibt es nicht.</p>
+  if (!usable(c)) {
+    return (
+      <div className="models">
+        <h3>{ACCOUNT_LABEL[c.provider]}</h3>
+        <p className="hint">{c.account.state === 'connected' ? c.release.text : IN_LINK && c.provider === 'openai' ? 'In diesem Link nicht verfügbar.' : 'Noch nicht verknüpft.'}</p>
+        <button type="button" className="btn" onClick={onAccounts}>{IN_LINK && c.provider === 'openai' ? 'Konten ansehen' : `${ACCOUNT_LABEL[c.provider]} verknüpfen`}</button>
       </div>
+    );
+  }
+  return (
+    <fieldset className={`models voice-${c.provider}`}>
+      <legend>{ACCOUNT_LABEL[c.provider]}</legend>
+      {settings.modelId && !current && <p className="note error">„{settings.modelId}“ steht nicht mehr in deinem Konto. Wähle ein anderes Modell.</p>}
+      {c.modelsError && <p className="note error">{c.modelsError}</p>}
+      {!c.models.length && !c.modelsError && <p className="hint">Dein Konto meldet keine Textmodelle.</p>}
+      {c.models.map((m) => (
+        <label key={m.id} className="model">
+          <input type="radio" className="sr" name={`model-${c.provider}`} checked={m.id === settings.modelId} disabled={probing !== null} onChange={() => void pick(m)} />
+          <span>
+            <strong>{m.label}</strong>
+            <small>{probing === m.id ? 'Wird geprüft' : m.state === 'blocked' ? `Gesperrt: ${m.reason} Antippen prüft erneut.` : m.state === 'listed' ? 'Erster Tipp schickt eine kurze Testanfrage.' : m.description}</small>
+          </span>
+          <Icon name="check" />
+        </label>
+      ))}
+      {error && <p role="status" className="note error">{error}</p>}
+      {current && current.efforts.length > 0 && (
+        <Chips label={`Denkstufe ${ACCOUNT_LABEL[c.provider]}`} value={settings.effort ?? ''} onChange={(v) => set({ effort: v || null })}
+          options={[{ value: '', label: 'Auto' }, ...current.efforts.map((e) => ({ value: e, label: EFFORT[e] ?? e }))]} />
+      )}
+    </fieldset>
+  );
+}
+
+/** Der einzige Ort für alle Einstellungen eines Chats. */
+export function ModelMenu({ state, config, active, onConfig, onState, onClose, onAccounts }: {
+  state: AppState; config: ChatConfig; active: boolean; onConfig: (c: ChatConfig) => void; onState: (s: AppState) => void; onClose: () => void; onAccounts: () => void;
+}) {
+  const who = config.mode === 'dialog' ? 'both' : config.directProvider;
+  const length = config.models[shownProviders(config)[0]!].length;
+  return (
+    <Sheet kind="menu" title="Modell" onClose={onClose}>
+      {active && <p className="hint">Gilt ab der nächsten Aufgabe.</p>}
+      <Chips<'both' | ProviderId> label="Wer antwortet" value={who} options={[{ value: 'both', label: 'Beide' }, { value: 'openai', label: 'ChatGPT' }, { value: 'anthropic', label: 'Claude' }]}
+        onChange={(v) => onConfig(v === 'both' ? { ...config, mode: 'dialog' } : { ...config, mode: 'direct', directProvider: v })} />
+      {shownProviders(config).map((p) => <Models key={p} c={state.connections[p]} config={config} onConfig={onConfig} onState={onState} onAccounts={onAccounts} />)}
+      <details>
+        <summary>Mehr</summary>
+        {config.mode === 'dialog' && <>
+          <Chips label="Runden" value={config.rounds} options={([1, 2, 3] as const).map((r) => ({ value: r, label: String(r) }))} onChange={(rounds) => onConfig({ ...config, rounds })} />
+          <Chips label="Ergebnis schreibt" value={config.finalProvider} options={PROVIDERS.map((p) => ({ value: p, label: ACCOUNT_LABEL[p] }))} onChange={(finalProvider) => onConfig({ ...config, finalProvider })} />
+        </>}
+        <Chips<LengthHint> label="Länge" value={length} options={[{ value: 'kurz', label: 'Kurz' }, { value: 'mittel', label: 'Mittel' }, { value: 'ausführlich', label: 'Lang' }]}
+          onChange={(v) => onConfig({ ...config, models: { openai: { ...config.models.openai, length: v }, anthropic: { ...config.models.anthropic, length: v } } })} />
+      </details>
     </Sheet>
   );
 }

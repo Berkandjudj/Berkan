@@ -49,6 +49,8 @@ export interface DisconnectResult { revoked: boolean; text: string }
 export interface ProviderAdapter {
   readonly id: ProviderId;
   readonly simulated: boolean;
+  /** Echte Tarifzugänge brauchen die ausdrückliche Bestätigung des Nutzers. */
+  readonly needsTerms: boolean;
   status(): Promise<AccountStatus>;
   listModels(): Promise<CatalogModel[]>;
   stream(req: StreamRequest): AsyncIterable<ProviderEvent>;

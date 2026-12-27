@@ -33,7 +33,7 @@ const results: string[] = [];
 async function open(base: string, options: object) {
   const context = await browser.newContext({ locale: 'de-DE', ...options });
   const page = await context.newPage();
-  page.setDefaultTimeout(15_000);
+  page.setDefaultTimeout(9_000);
   page.on('request', (r: any) => { if (!r.url().startsWith(base) && !r.url().startsWith('data:')) problems.push(`Fremde Anfrage: ${r.url()}`); });
   page.on('console', (m: any) => { if (m.type() === 'error' && !/ERR_|409/.test(m.text())) problems.push(`Konsole: ${m.text()}`); });
   page.on('pageerror', (e: Error) => problems.push(`Seite: ${e.message}`));
@@ -43,7 +43,7 @@ async function open(base: string, options: object) {
 }
 const shot = async (page: any, name: string) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) }); };
 const noOverflow = async (page: any, where: string) => {
-  const wide = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1 && !e.closest('.table, pre'); }).map((e) => e.className || e.tagName));
+  const wide = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1 && !e.closest('.table, pre, .sr'); }).map((e) => e.className || e.tagName));
   assert.deepEqual(wide, [], `Überlauf: ${where}`);
 };
 const send = async (page: any, text: string) => {
@@ -54,24 +54,23 @@ const step = async (name: string, fn: () => Promise<void>) => { await fn(); resu
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 
 async function phoneRun() {
-  const srv = await instance(4400 + (process.pid % 400));
+  const srv = await instance(17400 + (process.pid % 400));
   try {
   const page = await open(srv.base, phone);
-  await step('Start im Modus „Gemeinsamer Dialog“ mit zwei Runden, ohne Überlauf', async () => {
-    assert.equal(await page.getByLabel('Modus').inputValue(), 'dialog');
-    assert.equal(await page.getByLabel('Runden').inputValue(), '2');
+  const menu = () => page.getByRole('button', { name: /^Modell: / });
+  const close = () => page.getByRole('button', { name: 'Schließen' }).click();
+  await step('Start mit einer Leiste, beide Modelle gewählt, zwei Runden, ohne Überlauf', async () => {
+    assert.equal(await menu().getAttribute('aria-label'), 'Modell: Astra + Opus');
+    assert.equal(await page.locator('select').count(), 0);
+    assert.ok(await menu().locator('span').evaluate((e: HTMLElement) => e.scrollWidth <= e.clientWidth), 'Modellknopf abgeschnitten');
     await noOverflow(page, 'Start');
-    const cut = await page.locator('.options select').evaluateAll((els: HTMLSelectElement[]) => els.filter((e) => {
-      const probe = document.createElement('span');
-      probe.style.cssText = `position:absolute;white-space:nowrap;font:${getComputedStyle(e).font}`;
-      probe.textContent = e.selectedOptions[0]!.text;
-      document.body.append(probe);
-      const need = probe.offsetWidth + 26;
-      probe.remove();
-      return need > e.clientWidth;
-    }).map((e) => e.selectedOptions[0]!.text));
-    assert.deepEqual(cut, [], 'Abgeschnittene Auswahl');
     await shot(page, '1-start');
+    await menu().click();
+    assert.ok(await page.getByRole('radio', { name: 'Beide' }).isChecked());
+    await page.getByText('Mehr', { exact: true }).click();
+    assert.ok(await page.getByRole('radio', { name: '2', exact: true }).isChecked());
+    await noOverflow(page, 'Modellmenü');
+    await close();
   });
   await step('Hinweis zur Weitergabe vor dem ersten Dialog', async () => {
     await send(page, 'Plane einen Lerntag für meine Prüfung');
@@ -103,10 +102,17 @@ async function phoneRun() {
     const result = page.getByRole('heading', { name: 'Gemeinsames Ergebnis' });
     await result.waitFor();
     await page.locator('article.result.complete').waitFor();
-    assert.equal(await page.locator('article:not(.user)').count(), 7);
+    assert.equal(await page.locator('article:not(.user)').count(), 1, 'Gespräch klappt ein');
     assert.ok(await result.evaluate((e: Element) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.top < innerHeight; }));
     await noOverflow(page, 'Ergebnis');
     await shot(page, '5-ergebnis');
+    await page.getByRole('button', { name: 'Gespräch ansehen (7 Beiträge)' }).click();
+    assert.equal(await page.locator('article:not(.user)').count(), 7);
+    await noOverflow(page, 'Gespräch');
+    await page.getByLabel('Mehr zu diesem Beitrag').first().click();
+    await noOverflow(page, 'Mehr zum Beitrag');
+    await page.getByRole('button', { name: 'Bei Rückfragen nicht mitschicken' }).click();
+    await page.getByRole('button', { name: 'Wird nicht mitgeschickt' }).click();
   });
   await step('Markdown-Export enthält den Verlauf', async () => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Markdown exportieren/ }).click()]);
@@ -115,7 +121,10 @@ async function phoneRun() {
     assert.match(md, /Ich habe nur drei Stunden/);
   });
   await step('Ausfall: fertige Beiträge bleiben, Wiederholung holt nur den fehlenden', async () => {
-    await page.getByLabel('Runden').selectOption('1');
+    await menu().click();
+    await page.getByText('Mehr', { exact: true }).click();
+    await page.getByRole('radio', { name: '1', exact: true }).check({ force: true });
+    await close();
     await send(page, 'Zweite Aufgabe [ausfall]');
     await page.getByRole('button', { name: 'Fehlenden Beitrag wiederholen' }).waitFor();
     await noOverflow(page, 'Ausfall');
@@ -133,29 +142,43 @@ async function phoneRun() {
     await page.getByRole('button', { name: 'Stopp' }).click();
     await page.getByText('Gestoppt. Es gibt keinen Schlussbeitrag.').waitFor();
   });
-  await step('Modellwahl zeigt Denkaufwand nur, wenn das Modell Stufen meldet', async () => {
-    await page.getByRole('button', { name: /^OpenAI/ }).click();
-    await page.getByRole('combobox', { name: /Denkaufwand/ }).waitFor();
+  await step('Modellmenü: Denkstufe nur, wenn das Modell Stufen meldet', async () => {
+    await menu().click();
+    await page.getByRole('group', { name: 'Denkstufe ChatGPT' }).waitFor();
     await shot(page, '9-modellwahl');
-    await page.getByRole('radio').nth(1).check();
-    await page.getByText('meldet keine Stufen').waitFor();
-    await noOverflow(page, 'Modellwahl');
+    await page.getByRole('radio', { name: /^GPT/ }).check({ force: true });
+    await page.getByRole('group', { name: 'Denkstufe ChatGPT' }).waitFor({ state: 'detached' });
+    await page.getByRole('radio', { name: 'Claude', exact: true }).check({ force: true });
+    await close();
+    assert.equal(await menu().getAttribute('aria-label'), 'Modell: Opus');
+  });
+  await step('Seitenmenü: Chats und Konten, leerer Chat wird wiederverwendet', async () => {
+    await page.getByRole('button', { name: 'Neuer Chat' }).click();
+    await page.getByRole('heading', { name: 'Was möchtest du wissen?' }).waitFor();
+    await page.getByRole('button', { name: 'Menü' }).click();
+    await noOverflow(page, 'Seitenmenü');
+    await shot(page, '10-menue');
+    await page.getByRole('dialog').getByRole('button', { name: 'Konten' }).click();
+    await page.getByRole('region', { name: 'Konto ChatGPT' }).waitFor();
+    await noOverflow(page, 'Konten');
+    await shot(page, '11-konten');
   });
   } finally { srv.close(); }
 }
 
 async function desktopRun() {
-  const srv = await instance(4900 + (process.pid % 400));
+  const srv = await instance(17900 + (process.pid % 400));
   try {
   const desk = await open(srv.base, { viewport: { width: 1280, height: 820 }, colorScheme: 'dark' });
   await step('Desktop, dunkel: Senden mit Eingabetaste, vorzeitiger Abschluss', async () => {
-    await desk.getByRole('complementary').getByRole('button', { name: 'Neue Unterhaltung' }).click();
+    await desk.getByRole('complementary').getByRole('button', { name: 'Neuer Chat' }).click();
     assert.equal(await desk.getByRole('button', { name: /löschen$/ }).count(), 1, 'Ein leerer Chat wird wiederverwendet');
     await desk.getByRole('textbox', { name: 'Nachricht' }).fill('Dritte Aufgabe');
     await desk.keyboard.press('Enter');
     await desk.getByRole('button', { name: 'Verstanden, Dialog starten' }).click();
     await desk.getByRole('button', { name: 'Jetzt zusammenfassen' }).click();
     await desk.locator('article.result.complete').waitFor();
+    await desk.getByRole('button', { name: /^Gespräch ansehen/ }).click();
     assert.equal(await desk.locator('article:not(.user)').count(), 3);
     await shot(desk, '7-desktop-dunkel');
   });
@@ -166,25 +189,32 @@ async function desktopRun() {
     await solo.click();
     await desk.getByRole('heading', { name: /^Einzelantwort von/ }).waitFor();
     await desk.locator('.job').nth(1).locator('article.result.complete').waitFor();
-    const settings = desk.getByRole('complementary').getByRole('button', { name: 'Einstellungen' });
-    await settings.click();
-    await desk.getByText('Erreicht', { exact: true }).waitFor();
+    await desk.getByRole('complementary').getByRole('button', { name: 'Konten' }).click();
+    const limit = desk.getByRole('region', { name: /^Konto/ }).getByText('Simuliertes Nutzungslimit erreicht.', { exact: false }).filter({ visible: true });
+    await limit.first().waitFor();
     await shot(desk, '8-einstellungen');
     for (const name of ['ChatGPT', 'Claude']) await desk.getByRole('region', { name: `Konto ${name}` }).getByRole('button', { name: 'Prüfen' }).click();
-    await desk.getByText('Erreicht', { exact: true }).waitFor({ state: 'detached' });
+    await desk.waitForFunction(() => !document.querySelector('.account > .note.error'));
   });
   await step('Getrenntes Konto sperrt den Dialog, das andere bleibt verbunden', async () => {
     const openai = desk.getByRole('region', { name: 'Konto ChatGPT' });
     await openai.getByRole('button', { name: 'Trennen' }).click();
     await openai.getByRole('button', { name: 'ChatGPT trennen' }).click();
-    await openai.getByText('Nicht angemeldet').waitFor();
-    await desk.getByRole('region', { name: 'Konto Claude' }).getByText('Angemeldet', { exact: true }).waitFor();
+    await openai.getByText('Nicht verknüpft').waitFor();
+    await desk.getByRole('region', { name: 'Konto Claude' }).getByText('Verknüpft', { exact: true }).waitFor();
     await desk.keyboard.press('Escape');
     await send(desk, 'Fünfte Aufgabe');
     await desk.getByRole('heading', { name: 'Der Dialog kann nicht starten' }).waitFor();
     await desk.getByRole('button', { name: 'Nur mit Claude weitermachen' }).click();
     await desk.getByRole('button', { name: 'Senden' }).click();
-    await desk.getByRole('heading', { name: 'Antwort von Claude' }).waitFor();
+    await desk.locator('.job').nth(2).locator('article.result.complete').waitFor();
+    assert.match(await desk.locator('.job').nth(2).locator('article.result').innerText(), /^Claude an dich/);
+    await desk.getByRole('button', { name: /^Modell: / }).click();
+    await shot(desk, '12-desktop-modell');
+    await desk.getByRole('radio', { name: 'Beide' }).check({ force: true });
+    await desk.getByRole('button', { name: 'ChatGPT verknüpfen' }).click();
+    await desk.getByRole('region', { name: 'Konto ChatGPT' }).getByRole('button', { name: 'Mit ChatGPT anmelden' }).click();
+    await desk.getByText('ChatGPT ist verknüpft.').waitFor();
   });
   } finally { srv.close(); }
 }

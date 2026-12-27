@@ -4,13 +4,19 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { build } from 'vite';
 
+// Benannte Modelle für echtes Claude im Link, etwa DUO_LINK_MODELS="Name=kennung,Name=kennung". Ohne Angabe wählt Claude selbst.
+const linkModels = (process.env.DUO_LINK_MODELS ?? '').split(',').filter(Boolean).map((m) => {
+  const [label, id] = m.split('=').map((x) => x.trim());
+  if (!label || !id) throw new Error(`DUO_LINK_MODELS: „${m}“ ist nicht Name=kennung`);
+  return { id, label };
+});
 const at = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const result = await build({
   configFile: false,
   logLevel: 'warn',
   plugins: [react()],
   publicDir: false,
-  define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.VITE_BROWSER_DEMO': 'true' },
+  define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.VITE_BROWSER_DEMO': 'true', __LINK_MODELS__: JSON.stringify(linkModels) },
   resolve: { alias: { 'node:crypto': at('browser-demo/node-shim.ts') } },
   build: { write: false, target: 'es2022', cssCodeSplit: false, lib: { entry: at('browser-demo/main.ts'), formats: ['es'], fileName: 'demo' }, rolldownOptions: { output: { codeSplitting: false } } },
 });
@@ -23,7 +29,7 @@ writeFileSync(at('dist-browser/index.html'), `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>Duo Chat</title>
-<meta name="claude:search" content="Duo Chat, Simulation einer Chat-App auf Deutsch. Zwei Modelle, OpenAI und Claude, besprechen eine Aufgabe und liefern ein gemeinsames Ergebnis. Man gibt eine Aufgabe ein, pausiert, ergänzt, stoppt oder fasst zusammen. Die Antworten sind Beispieltexte. Schlichte Oberfläche in Grün und Pink, gemacht für das Handy.">
+<meta name="claude:search" content="Duo Chat, eine schlichte Chat-App auf Deutsch mit einer Eingabeleiste und Modellwahl. Nach dem Verknüpfen antwortet Claude echt über das eigene Konto. Vorher zeigt sie Beispielantworten, in denen ChatGPT und Claude eine Frage gemeinsam besprechen. Weiße, ruhige Oberfläche fürs Handy.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <style>${css}</style>
 </head>

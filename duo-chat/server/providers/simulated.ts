@@ -26,6 +26,7 @@ const quote = (text: string, max = 90) => {
 export class SimulatedAdapter implements ProviderAdapter {
   readonly id: ProviderId;
   readonly simulated = true;
+  readonly needsTerms = false;
   private readonly store: Store;
   private readonly options: SimulatedOptions;
 
@@ -49,8 +50,8 @@ export class SimulatedAdapter implements ProviderAdapter {
 
   async listModels(): Promise<CatalogModel[]> {
     return [
-      { id: `simulation-${this.id}-1`, label: 'Simulation 1', description: 'Fester Beispieltext', efforts: ['low', 'medium', 'high'] },
-      { id: `simulation-${this.id}-2`, label: 'Simulation 2', description: 'Ohne Stufen für Denkaufwand', efforts: [] },
+      { id: `simulation-${this.id}-1`, label: this.id === 'openai' ? 'Astra' : 'Opus', description: 'Beispieltext, kein echtes Modell', efforts: ['low', 'medium', 'high'] },
+      { id: `simulation-${this.id}-2`, label: this.id === 'openai' ? 'GPT' : 'Sonnet', description: 'Beispieltext, ohne Denkstufen', efforts: [] },
     ];
   }
 

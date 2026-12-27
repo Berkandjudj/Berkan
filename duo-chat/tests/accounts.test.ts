@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig, stripPaidApiEnv } from '../server/config.ts';
@@ -10,7 +10,7 @@ import { OpenAIAdapter } from '../server/providers/openai.ts';
 import type { StreamRequest } from '../server/providers/types.ts';
 import { redact } from '../server/redact.ts';
 import { Store } from '../server/store.ts';
-import { KEY, chatConfig, key, setup, tempDir } from './helpers.ts';
+import { KEY, chatConfig, key, setup, tempDir, until } from './helpers.ts';
 
 describe('Konten und Freigabe', () => {
   it('startet ohne verbundenes Konto keinen Aufruf', async () => {
@@ -90,6 +90,29 @@ describe('Sperre gegen automatische API-Umschaltung', () => {
     expect(judgeAuth(own, false).state).toBe('disconnected');
     for (const authMethod of ['oauth_token', 'api_key', 'api_key_helper']) expect(judgeAuth({ ...own, authMethod }, true).state).toBe('disconnected');
     expect(judgeAuth({ ...own, apiProvider: 'bedrock' }, true).state).toBe('disconnected');
+  });
+
+  it('startet die Claude-Anmeldung per Knopf, ohne Schlüssel weiterzugeben oder mitzulesen', async () => {
+    const dir = tempDir();
+    const program = path.join(dir, 'programm');
+    const login = async (script: string, env: NodeJS.ProcessEnv = { BROWSER: 'x' }) => {
+      writeFileSync(program, `#!/bin/sh\n${script}\n`, { mode: 0o700 });
+      let connected = 0;
+      const adapter = new AnthropicAdapter(dir, () => program, { PATH: process.env.PATH, ANTHROPIC_API_KEY: 'x', ...env });
+      const step = await adapter.connect(() => { connected++; });
+      return { step, connected: () => connected };
+    };
+    const ok = await login(`echo "$@" > ${dir}/args; env > ${dir}/env`);
+    expect(ok.step).toEqual({ kind: 'done' });
+    expect(ok.connected()).toBe(1);
+    expect(readFileSync(path.join(dir, 'args'), 'utf8')).toBe('auth login --claudeai\n');
+    expect(readFileSync(path.join(dir, 'env'), 'utf8')).not.toContain('ANTHROPIC_API_KEY');
+    await expect(login('exit 1')).rejects.toThrow(/nicht starten/);
+    const slow = await login('sleep 1.6');
+    expect(slow.step.kind).toBe('external');
+    expect(slow.connected()).toBe(0);
+    await until(() => slow.connected() === 1);
+    if (process.platform === 'linux') expect((await login('exit 0', {})).step.kind).toBe('command');
   });
 
   it('meldet mit dem echten Claude-Programm ohne eigene Anmeldung „nicht verbunden“', async () => {

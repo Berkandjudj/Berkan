@@ -1,11 +1,11 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { query, type Options, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { ConnectStep } from '../../shared/types.ts';
 import { log, redact } from '../redact.ts';
-import { claudeBinary, claudeConfigDir, claudeEnv } from './claude-cli.ts';
+import { claudeBinary, claudeConfigDir, claudeEnv, claudeLoginEnv, hasBrowser } from './claude-cli.ts';
 import { ProviderError, type AccountStatus, type CatalogModel, type DisconnectResult, type ProviderAdapter, type ProviderEvent, type StreamRequest } from './types.ts';
 
 const run = promisify(execFile);
@@ -96,9 +96,17 @@ export function readClaudeMessage(m: SDKMessage, state: { served: string | null 
 export class AnthropicAdapter implements ProviderAdapter {
   readonly id = 'anthropic' as const;
   readonly simulated = false;
+  readonly needsTerms = true;
   private readonly dataDir: string;
+  private readonly loginProgram: () => string;
+  private readonly source: NodeJS.ProcessEnv;
+  private login: ChildProcess | null = null;
 
-  constructor(dataDir: string) { this.dataDir = dataDir; }
+  constructor(dataDir: string, loginProgram: () => string = claudeBinary, source: NodeJS.ProcessEnv = process.env) {
+    this.dataDir = dataDir;
+    this.loginProgram = loginProgram;
+    this.source = source;
+  }
 
   private async auth(...args: string[]) {
     return run(claudeBinary(), ['auth', ...args], { env: claudeEnv(this.dataDir), timeout: 30_000 });
@@ -116,12 +124,37 @@ export class AnthropicAdapter implements ProviderAdapter {
     return judgeAuth(status, stored);
   }
 
-  async connect(): Promise<ConnectStep> {
-    return {
-      kind: 'command',
-      command: 'npm run claude:login',
-      text: 'Führe diesen Befehl auf dem Server im Ordner der App aus. Er öffnet die offizielle Claude-Anmeldung. Die App sieht dabei weder Passwort noch Token. Tippe danach auf „Prüfen“.',
-    };
+  /**
+   * Startet das unveränderte offizielle Programm. Es öffnet die Anmeldung selbst und nimmt den Rücksprung selbst an.
+   * Seine Ein- und Ausgabe ist nicht verbunden: Die App bekommt weder Adresse noch Code noch Token zu sehen.
+   */
+  async connect(onConnected: () => void): Promise<ConnectStep> {
+    this.login?.kill();
+    const command = 'npm run claude:login';
+    if (!hasBrowser(this.source)) {
+      return { kind: 'command', command, text: 'Dieser Rechner hat keinen Browser. Führe den Befehl dort im Ordner der App aus und tippe danach auf „Prüfen“.' };
+    }
+    const child = spawn(this.loginProgram(), ['auth', 'login', '--claudeai'], { env: claudeLoginEnv(this.dataDir, this.source), stdio: 'ignore' });
+    this.login = child;
+    const stop = () => child.kill();
+    const timer = setTimeout(stop, 10 * 60_000);
+    timer.unref();
+    process.once('exit', stop);
+    const finished = new Promise<boolean>((resolve) => {
+      child.once('error', () => resolve(false));
+      child.once('exit', (code) => resolve(code === 0));
+    }).then((ok) => {
+      clearTimeout(timer);
+      process.removeListener('exit', stop);
+      if (this.login === child) this.login = null;
+      if (ok) onConnected();
+      return ok;
+    });
+    const early = await Promise.race([finished, new Promise<null>((r) => { setTimeout(r, 1200, null); })]);
+    if (early === false) throw new ProviderError('auth', 'Die Claude-Anmeldung ließ sich nicht starten. Führe „npm run claude:login“ im Ordner der App aus.');
+    return early
+      ? { kind: 'done' }
+      : { kind: 'external', command, text: 'Melde dich im neuen Browserfenster bei Claude an. Diese App bekommt dein Passwort nicht zu sehen.' };
   }
 
   async disconnect(): Promise<DisconnectResult> {

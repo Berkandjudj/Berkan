@@ -40,6 +40,7 @@ const toProviderError = (err: unknown): unknown =>
 export class OpenAIAdapter implements ProviderAdapter {
   readonly id = 'openai' as const;
   readonly simulated = false;
+  readonly needsTerms = true;
   readonly oauth: OpenAIOAuth;
   private readonly fetch: FetchLike;
 
@@ -68,7 +69,7 @@ export class OpenAIAdapter implements ProviderAdapter {
     return {
       kind: 'url',
       url: await this.oauth.start(onConnected),
-      text: 'Öffne die Anmeldung in einem Browser, der 127.0.0.1 dieses Servers erreicht. Vom iPhone aus geht das nicht. Die README beschreibt den SSH-Tunnel. Der Link gilt zehn Minuten.',
+      text: 'Melde dich im neuen Fenster bei ChatGPT an. Der Link gilt zehn Minuten.',
     };
   }
 

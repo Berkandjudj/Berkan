@@ -56,12 +56,13 @@ export class Connections {
     const limit = this.limit(provider);
     const release: ConnectionView['release'] = !status
       ? { state: 'unknown', text: 'Noch nicht geprüft.', confirmedAt: null }
-      : status.release.state === 'granted' && !adapter.simulated && !row.confirmedAt
+      : status.release.state === 'granted' && adapter.needsTerms && !row.confirmedAt
         ? { state: 'unconfirmed', text: `${status.release.text} ${RELEASE_HINT[provider]}`, confirmedAt: null }
         : { ...status.release, confirmedAt: row.confirmedAt };
     return {
       provider,
       simulated: adapter.simulated,
+      needsTerms: adapter.needsTerms,
       connectionId: row.connectionId,
       account: status
         ? { state: status.state, label: status.label, text: status.text }

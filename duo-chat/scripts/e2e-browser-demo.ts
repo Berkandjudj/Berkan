@@ -1,53 +1,105 @@
-// Prüft dist-browser/index.html in einem abgeschotteten Rahmen, einmal mit und einmal ohne Speicher.
+// Prüft dist-browser/index.html in einem abgeschotteten Rahmen. Claude ist dabei nachgebaut, es geht nichts ins Netz.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const html = readFileSync(new URL('../dist-browser/index.html', import.meta.url));
+const shots = process.env.E2E_SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+const html = readFileSync(new URL('../dist-browser/index.html', import.meta.url), 'utf8');
 const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'";
+// Nachbau von claude.use("sample"): merkt sich Aufrufe, „#ablehnen“ verweigert die Erlaubnis, „[limit]“ meldet das Nutzungslimit.
+const fake = `<script>window.calls=[];window.claude={use:async(n)=>n!=='sample'?null:async(input,o)=>{
+  const text=input.at(-1).content; calls.push({model:o.model??null,effort:o.effort??null,cache:o.cache,text});
+  if(parent.location.hash==='#ablehnen') throw {code:'not_granted',message:'x'};
+  if(text.includes('[limit]')) throw {code:'rate_limited',reason:'usage_limit',message:'x'};
+  let whole=''; for(const w of ['Echte ','Antwort ','von ','Claude.']){await new Promise(r=>setTimeout(r,60)); if(o.signal?.aborted) throw {code:'cancelled',message:'x'}; whole+=w; o.onText?.({text:whole,delta:w});}
+  return {text:whole,truncated:false,...(o.model?{modelApplied:o.model}:{})};
+}}</script>`;
 const server = createServer((req, res) => {
   if (req.url === '/app') return res.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': csp }).end(html);
-  const same = req.url === '/frame' ? ' allow-same-origin' : '';
-  res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe src="/app" sandbox="allow-scripts${same}" allow="clipboard-write" style="border:0;width:100vw;height:100dvh;display:block"></iframe>`);
+  if (req.url === '/app-claude') return res.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': csp }).end(html.replace('<style>', () => `${fake}<style>`));
+  const same = req.url === '/opaque' ? '' : ' allow-same-origin';
+  res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe src="${req.url === '/claude' ? '/app-claude' : '/app'}" sandbox="allow-scripts${same}" allow="clipboard-write" style="border:0;width:100vw;height:100dvh;display:block"></iframe>`);
 });
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 const browser = await chromium.launch();
 
-async function run(path: string) {
+async function open(url: string) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const page = await context.newPage();
-  page.setDefaultTimeout(12_000);
+  page.setDefaultTimeout(8_000);
   const errors: string[] = [];
   page.on('pageerror', (e: Error) => errors.push(e.message));
   page.on('console', (m: any) => { if (m.type() === 'error' && !/favicon/.test(m.text() + m.location().url)) errors.push(m.text()); });
-  await page.goto(base + path);
+  await page.goto(base + url);
   const app = page.frameLocator('iframe');
-  await app.getByRole('textbox', { name: 'Nachricht' }).fill('Plane einen Lerntag');
-  await app.getByRole('button', { name: 'Senden' }).click();
+  const shot = async (name: string) => { if (shots) { await page.waitForTimeout(150); await page.screenshot({ path: path.join(shots, `${name}.png`) }); } };
+  const ask = async (text: string) => { await app.getByRole('textbox', { name: 'Nachricht' }).fill(text); await app.getByRole('button', { name: 'Senden' }).click(); };
+  return { page, app, errors, shot, ask };
+}
+
+async function example(url: string) {
+  const { page, app, errors, ask } = await open(url);
+  await ask('Plane einen Lerntag');
   await app.getByRole('button', { name: 'Verstanden, Dialog starten' }).click();
   await app.getByText('Beide schreiben gleichzeitig').waitFor();
-  await app.getByRole('textbox', { name: 'Nachricht' }).fill('Nur drei Stunden');
-  await app.getByRole('button', { name: 'Senden' }).click();
+  await ask('Nur drei Stunden');
   await app.getByRole('button', { name: 'Weiter' }).click();
   await app.getByRole('button', { name: 'Jetzt zusammenfassen' }).click();
   await app.locator('article.result.complete').waitFor();
-  await app.getByRole('button', { name: 'Verlauf kopieren' }).waitFor();
   assert.equal(await app.getByRole('link', { name: /exportieren/ }).count(), 0);
-  assert.ok(await app.getByRole('button', { name: 'Verlauf', exact: true }).isVisible(), 'Handy-Ansicht');
-  if (process.env.E2E_SHOTS && path === '/frame') await page.screenshot({ path: `${process.env.E2E_SHOTS}/link.png` });
-  if (path === '/frame') {
-    await page.reload();
-    await app.locator('article.result.complete').waitFor();
-  }
+  if (url === '/frame') { await page.reload(); await app.locator('article.result.complete').waitFor(); }
   assert.deepEqual(errors, []);
-  console.log(`ok  ${path === '/frame' ? 'mit Speicher, Verlauf bleibt nach Neuladen' : 'ohne Speicher'}`);
+  console.log(`ok  Beispiel ${url === '/frame' ? 'mit Speicher, Verlauf bleibt nach Neuladen' : 'ohne Speicher'}`);
+}
+
+async function real() {
+  const { page, app, errors, shot, ask } = await open('/claude');
+  const calls = () => page.frames()[1].evaluate(() => (window as any).calls);
+  await shot('link-1-start');
+  await app.getByRole('button', { name: 'Claude verknüpfen' }).click();
+  await shot('link-2-konten');
+  assert.equal((await calls()).length, 0, 'Vor dem Anmelden kein Aufruf');
+  await app.getByRole('button', { name: 'Mit Claude anmelden' }).click();
+  await app.getByRole('region', { name: 'Konto Claude' }).getByText('Verknüpft', { exact: true }).waitFor();
+  await app.getByRole('button', { name: 'Schließen' }).click();
+  const named = (await calls()).at(-1).model;
+  assert.ok(named, 'Erstes benanntes Modell geprüft');
+  await app.getByRole('button', { name: /^Modell: / }).click();
+  await shot('link-3-modell');
+  await app.getByRole('radio', { name: 'Hoch' }).check({ force: true });
+  await app.getByRole('button', { name: 'Schließen' }).click();
+  await ask('Hallo Claude');
+  await app.locator('article.result.complete').getByText('Echte Antwort von Claude.').waitFor();
+  const last = (await calls()).at(-1);
+  assert.deepEqual([last.model, last.effort, last.cache], [named, 'high', false]);
+  assert.match(last.text, /Hallo Claude/);
+  assert.equal(await app.getByText('Beispielantworten').count(), 0);
+  await shot('link-4-antwort');
+  await page.reload();
+  await app.locator('article.result.complete').waitFor();
+  await ask('Noch etwas [limit]');
+  await app.getByText('Dein Claude-Nutzungslimit ist erreicht.').first().waitFor();
+  assert.deepEqual(errors, []);
+  console.log('ok  Claude verknüpfen, echte Antwort mit Modell und Denkstufe, Limit');
+}
+
+async function denied() {
+  const { app, errors } = await open('/claude#ablehnen');
+  await app.getByRole('button', { name: 'Claude verknüpfen' }).click();
+  await app.getByRole('button', { name: 'Mit Claude anmelden' }).click();
+  await app.getByText('nicht erlaubt').waitFor();
+  await app.getByRole('region', { name: 'Konto Claude' }).getByText('Beispielantworten', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+  console.log('ok  Abgelehnte Erlaubnis verknüpft nichts');
 }
 try {
-  await Promise.all([run('/frame'), run('/opaque')]);
+  for (const r of await Promise.allSettled([example('/frame'), example('/opaque'), real(), denied()])) if (r.status === 'rejected') { console.error(r.reason); process.exitCode = 1; }
 } finally {
   await browser.close();
   server.close();

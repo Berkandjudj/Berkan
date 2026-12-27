@@ -23,7 +23,13 @@ Mit `[ausfall]` oder `[limit]` im Aufgabentext spielst du einen Ausfall oder ein
 
 ## Simulation ohne Server
 
-`npm run build:browser-demo` baut die Simulation als eine einzelne Datei: `dist-browser/index.html`. Sie läuft ganz im Browser, auch auf dem Handy. Chats bleiben nur in diesem Browser gespeichert. Echte Konten lassen sich dort nicht verbinden.
+`npm run build:browser-demo` baut die Simulation als eine einzelne Datei: `dist-browser/index.html`. Sie läuft ganz im Browser, auch auf dem Handy. Chats bleiben nur in diesem Browser gespeichert.
+
+Als private Seite auf claude.ai mit der Berechtigung `sample` antwortet nach „Mit Claude anmelden“ das echte Claude über das Konto des Betrachters. Claude fragt vorher um Erlaubnis. ChatGPT gibt es dort nicht. Benannte Modelle legst du beim Bauen fest, sonst wählt Claude selbst:
+
+```bash
+DUO_LINK_MODELS="Name=modellkennung,Name=modellkennung" npm run build:browser-demo
+```
 
 ## Live-Betrieb einrichten
 
@@ -37,31 +43,27 @@ npm run build
 
 Setze in `.env` den Wert `DUO_MODE=live` und starte mit `npm start`. Simulation und Live-Betrieb nutzen getrennte Datenbanken.
 
-### Claude verbinden
+### Claude verknüpfen
 
-```bash
-npm run claude:login
-```
+Öffne http://127.0.0.1:4317 auf dem Rechner, auf dem die App läuft. Tippe auf „Konten verknüpfen“, bestätige bei Claude die Bedingungen und tippe auf „Mit Claude anmelden“. Das offizielle Claude-Programm öffnet dann die Anmeldung im Browser. Die App sieht weder Passwort noch Token.
 
-Der Befehl startet das offizielle Claude-Programm. Die App sieht weder Passwort noch Token. Tippe danach unter „Einstellungen“ bei Claude auf „Prüfen“.
+Geht kein Fenster auf oder hat der Rechner keinen Bildschirm, nutze `npm run claude:login` und danach „Prüfen“.
 
 Schalte in deinen Claude-Einstellungen die Zusatznutzung aus. Die App bricht zwar ab, sobald Claude sie meldet, aber diese Meldung kommt erst mit einer laufenden Anfrage.
 
-### ChatGPT verbinden
+### ChatGPT verknüpfen
 
-Die Anmeldung springt auf `127.0.0.1:1455` zurück. Der Browser muss also diesen Port auf dem Server erreichen. Von einem Laptop aus geht das über einen SSH-Tunnel, vom iPhone aus nicht:
+Tippe unter „Konten“ bei ChatGPT auf „Mit ChatGPT anmelden“. Die Anmeldung springt auf `127.0.0.1:1455` zurück. Der Browser muss also diesen Port auf dem Server erreichen. Von einem Laptop aus geht das über einen SSH-Tunnel, vom iPhone aus nicht:
 
 ```bash
 ssh -L 1455:127.0.0.1:1455 -L 4317:127.0.0.1:4317 dein-server
 ```
 
-Öffne auf dem Laptop http://127.0.0.1:4317, dann „Einstellungen“, ChatGPT, „Verbinden“. Den Tunnel brauchst du nur zum Verbinden und Erneuern. OpenAI beschreibt für eigene Server einen anderen Weg, nämlich lokal anmelden und die Zugangsdaten sicher übertragen. Der Tunnel ist nicht dokumentiert.
+Öffne danach auf dem Laptop http://127.0.0.1:4317. Den Tunnel brauchst du nur zum Anmelden und Erneuern. OpenAI beschreibt für eigene Server einen anderen Weg, nämlich lokal anmelden und die Zugangsdaten sicher übertragen. Der Tunnel ist nicht dokumentiert.
 
 ### Modelle freischalten
 
-1. Bestätige je Konto, dass du die Bedingungen geprüft hast.
-2. Tippe oben auf einen Modellwähler und bei einem Modell auf „Prüfen“. Das schickt eine kurze Testanfrage über deinen Tarif.
-3. Erst danach ist das Modell wählbar.
+Tippe in der Eingabeleiste auf den Modellknopf. Dort wählst du, wer antwortet, das Modell und die Denkstufe. Der erste Tipp auf ein Modell schickt eine kurze Testanfrage über deinen Tarif. Klappt sie, ist das Modell gewählt.
 
 ## Zugriff vom iPhone
 

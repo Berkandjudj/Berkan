@@ -1,14 +1,14 @@
 # Testbericht
 
-Stand: 26. Dezember 2026, Node.js 22.24, Linux, Chromium über Playwright.
+Stand: 27. Dezember 2026, Node.js 22.24, Linux, Chromium über Playwright.
 
 ## Ergebnis
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` | 47 von 47 bestanden |
-| `npm run e2e`, 390 Pixel hell und Desktop dunkel | 13 von 13 Abläufen bestanden |
-| `npm run e2e:browser-demo`, Simulation ohne Server, 390 Pixel | mit und ohne Browser-Speicher bestanden |
+| `npm test` | 48 von 48 bestanden |
+| `npm run e2e`, 390 Pixel hell und Desktop dunkel | 14 von 14 Abläufen bestanden |
+| `npm run e2e:browser-demo`, Link ohne Server, 390 Pixel | 4 von 4 Abläufen bestanden, Claude dabei nachgebaut |
 | `npm run typecheck` | ohne Fehler |
 | `npm audit` | keine bekannten Schwachstellen |
 | Installation nach README in einer frischen Kopie | Simulation startet |
@@ -35,7 +35,7 @@ Stand: 26. Dezember 2026, Node.js 22.24, Linux, Chromium über Playwright.
 | Ohne Freigabe startet kein Dialog | Simulation, Browser, Live-Start | bestanden |
 | Doppeltipp und Neuladen | Simulation, Browser | bestanden |
 
-Der ChatGPT-Anmeldefluss mit PKCE, Erneuerung und Widerruf lief gegen einen nachgebauten Anbieter. Das offizielle Claude-Programm wurde nur auf seinen Anmeldestatus abgefragt.
+Der ChatGPT-Anmeldefluss mit PKCE, Erneuerung und Widerruf lief gegen einen nachgebauten Anbieter. Beim offiziellen Claude-Programm wurden nur der Anmeldestatus und das Öffnen der Anmeldeseite geprüft, unter Linux. Der Anmelde-Knopf selbst lief gegen ein Ersatzprogramm.
 
 Gegenprobe: Vier absichtlich eingebaute Fehler, drei haben die Tests erkannt. Unerkannt blieb eine Änderung am Abbruch vor dem ersten Zeichen, weil eine zweite Prüfung denselben Fall abfängt.
 

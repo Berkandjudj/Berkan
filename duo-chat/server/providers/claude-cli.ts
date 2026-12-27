@@ -27,6 +27,18 @@ const PASS_THROUGH = [
   'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE',
 ];
 
+/** Nur für die Anmeldung: So findet das Programm Bildschirm und Browser dieses Rechners. */
+const DISPLAY = ['DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'XDG_CURRENT_DESKTOP', 'DBUS_SESSION_BUS_ADDRESS', 'BROWSER', 'ComSpec', 'PATHEXT', 'SystemDrive', 'ProgramFiles', 'ProgramFiles(x86)'];
+
+export function claudeLoginEnv(dataDir: string, source: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  const env = claudeEnv(dataDir, source);
+  for (const key of DISPLAY) if (source[key]) env[key] = source[key]!;
+  return env;
+}
+
+export const hasBrowser = (source: NodeJS.ProcessEnv = process.env) =>
+  process.platform !== 'linux' || !!(source.DISPLAY || source.WAYLAND_DISPLAY || source.BROWSER);
+
 /** Positivliste statt Vererbung, damit kein API-Schlüssel und keine fremde Sitzung den Tarifzugang ersetzt. */
 export function claudeEnv(dataDir: string, source: NodeJS.ProcessEnv = process.env): Record<string, string> {
   const env: Record<string, string> = {
