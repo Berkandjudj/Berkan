@@ -1,5 +1,5 @@
 import { PROVIDER_LABEL, type ChatDetail, type Message } from '../shared/types.ts';
-import { redact } from './redact.ts';
+import { redactKeys } from './redact.ts';
 
 const KIND: Record<Message['kind'], string> = {
   task: 'Aufgabe', addition: 'Ergänzung', opening: 'Einstieg', turn: 'Gesprächsbeitrag', final: 'Schlussbeitrag', direct: 'Einzelantwort',
@@ -28,5 +28,5 @@ export function exportMarkdown(chat: ChatDetail, demo: boolean): string {
     }
     if (job.status === 'stopped') out.push('_Dieser Auftrag wurde gestoppt. Es gibt keinen Schlussbeitrag._', '');
   }
-  return redact(out.join('\n'));
+  return redactKeys(out.join('\n'));
 }

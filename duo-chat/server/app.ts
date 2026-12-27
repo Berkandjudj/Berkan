@@ -191,7 +191,7 @@ export function buildApp({ config, store, connections, orchestrator, warnings }:
 
   // Aufträge
   app.post('/api/chats/:id/jobs', async (req) =>
-    orchestrator.createJob(id(req), z.object({ clientKey: Key, text: z.string(), acceptedOmissions: z.array(z.string()).max(10_000).optional() }).parse(req.body)));
+    orchestrator.createJob(id(req), z.object({ clientKey: Key, text: z.string(), acceptedOmissions: z.array(z.string()).max(10_000).optional(), config: ConfigBody.optional() }).parse(req.body)));
   app.post('/api/jobs/:id/additions', async (req) => orchestrator.addition(id(req), z.object({ clientKey: Key, text: z.string() }).parse(req.body)));
   app.post('/api/jobs/:id/pause', async (req) => orchestrator.pause(id(req)));
   app.post('/api/jobs/:id/resume', async (req) => orchestrator.resume(id(req)));

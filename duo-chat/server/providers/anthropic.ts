@@ -45,7 +45,6 @@ export function readClaudeMessage(m: SDKMessage, state: { served: string | null 
         throw new ProviderError('extra_billing', 'Claude wollte einen API-Schlüssel statt deines Tarifs benutzen. Die Anfrage wurde abgebrochen.');
       }
       if (m.tools.length || m.mcp_servers.length) throw new ProviderError('provider', 'Claude hat unerwartet Werkzeuge geladen. Die Anfrage wurde abgebrochen.');
-      state.served = m.model;
     }
     if (m.subtype === 'model_refusal_fallback') {
       throw new ProviderError('model_switched', `Claude wollte auf ein anderes Modell wechseln (${m.fallback_model}). Die Anfrage wurde abgebrochen.`);
@@ -64,6 +63,7 @@ export function readClaudeMessage(m: SDKMessage, state: { served: string | null 
   }
   if (m.type === 'stream_event') {
     const ev = m.event;
+    if (ev.type === 'message_start' && ev.message.model) return { type: 'model', model: ev.message.model };
     // Nur sichtbarer Text. Gedankengänge bleiben außen vor.
     if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') return { type: 'text', delta: ev.delta.text };
     return { type: 'alive' };
@@ -82,8 +82,10 @@ export function readClaudeMessage(m: SDKMessage, state: { served: string | null 
         default: throw new ProviderError('provider', `Claude meldet einen Fehler (${m.error}).`);
       }
     }
-    if (m.message.model) state.served = m.message.model;
-    return { type: 'alive' };
+    // Nur was in der Antwort selbst steht, zählt. Die Startmeldung nennt bloß den Wunsch.
+    if (!m.message.model) return { type: 'alive' };
+    state.served = m.message.model;
+    return { type: 'model', model: state.served };
   }
   if (m.type === 'result') {
     if (m.subtype !== 'success' || m.is_error) {

@@ -51,6 +51,8 @@ function useChat(chatId: string | null, onMissing: () => void) {
     let retry: ReturnType<typeof setTimeout>;
     let closed = false;
     const open = () => {
+      // Inzwischen kann ein anderer Chat offen sein.
+      if (closed) return;
       source = new EventSource(`/api/chats/${chatId}/events`);
       const handle = (e: MessageEvent) => {
         const ev = JSON.parse(e.data) as StreamEvent;
@@ -84,6 +86,8 @@ export function App() {
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
   const [open, setOpen] = useState<Open>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const safely = (fn: () => Promise<unknown>) => { setNotice(null); fn().catch((err) => { if (err?.code !== 'login') setNotice(err instanceof ApiError ? err.message : 'Das hat nicht geklappt.'); }); };
 
   const refreshChats = useCallback(async () => {
     const list = await api<ChatSummary[]>('GET', '/api/chats');
@@ -133,7 +137,7 @@ export function App() {
   // Im Link stellt das Verknüpfen auch die Modellwahl des offenen Chats um.
   const applyState = (s: AppState) => {
     setState(s);
-    if (IN_LINK && chatId) api<ChatDetail>('GET', `/api/chats/${chatId}`).then((c) => setChat(() => c), () => {});
+    if (IN_LINK && chatId) api<ChatDetail>('GET', `/api/chats/${chatId}`).then((c) => setChat((now) => (now?.id === c.id ? c : now)), () => {});
   };
 
   emptyChat.current = !!chat && !chat.jobs.length;
@@ -164,7 +168,7 @@ export function App() {
 
   const side = (
     <>
-      <button type="button" className="btn quiet new" onClick={create}><Icon name="plus" />Neuer Chat</button>
+      <button type="button" className="btn quiet new" onClick={() => safely(create)}><Icon name="plus" />Neuer Chat</button>
       <nav aria-label="Unterhaltungen">{chatList}</nav>
       <button type="button" className="btn quiet accounts" aria-label="Konten" onClick={() => setOpen('accounts')}>
         {PROVIDERS.map((p) => {
@@ -183,8 +187,9 @@ export function App() {
         <header className="bar">
           <button type="button" className="round" aria-label="Menü" onClick={() => setOpen('drawer')}><Icon name="menu" /></button>
           <strong>Duo Chat</strong>
-          <button type="button" className="round" aria-label="Neuer Chat" onClick={create}><Icon name="plus" /></button>
+          <button type="button" className="round" aria-label="Neuer Chat" onClick={() => safely(create)}><Icon name="plus" /></button>
         </header>
+        {notice && <p className="banner" role="alert">{notice}</p>}
         {!online && <p className="banner" role="status">Verbindung zum Server unterbrochen. Neuer Versuch läuft.</p>}
         {chat && <Chat key={chat.id} chat={chat} state={state} setState={setState} setChat={setChat} open={open} setOpen={setOpen} onChanged={refreshChats} />}
       </main>
@@ -197,7 +202,7 @@ export function App() {
       {open && typeof open === 'object' && 'remove' in open && (
         <Sheet title="Unterhaltung löschen?" onClose={() => setOpen(null)}>
           <p>„{open.remove.title}“ wird mit allen Beiträgen von diesem Server gelöscht. Was die Anbieter bereits erhalten haben, bleibt davon unberührt.</p>
-          <div className="row"><button type="button" className="btn danger" onClick={() => void remove(open.remove)}>Endgültig löschen</button><button type="button" className="btn quiet" onClick={() => setOpen(null)}>Abbrechen</button></div>
+          <div className="row"><button type="button" className="btn danger" onClick={() => safely(() => remove(open.remove))}>Endgültig löschen</button><button type="button" className="btn quiet" onClick={() => setOpen(null)}>Abbrechen</button></div>
         </Sheet>
       )}
     </div>
@@ -256,8 +261,12 @@ function Chat({ chat, state, setState, setChat, open, setOpen, onChanged }: {
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [draft.text]);
 
-  const setConfig = (next: ChatConfig) => {
-    setChat((c) => c && { ...c, config: next });
+  const latest = useRef(config);
+  latest.current = config;
+  const setConfig = (change: (now: ChatConfig) => ChatConfig) => {
+    const next = change(latest.current);
+    latest.current = next;
+    setChat((c) => (c?.id === chat.id ? { ...c, config: next } : c));
     api('PUT', `/api/chats/${chat.id}/config`, next).catch((err) => setError(err.message));
   };
 
@@ -283,7 +292,7 @@ function Chat({ chat, state, setState, setChat, open, setOpen, onChanged }: {
     if (!draft.text.trim()) return;
     stick.current = true;
     if (active) await api('POST', `/api/jobs/${active.id}/additions`, { clientKey: draft.key, text: draft.text });
-    else await api('POST', `/api/chats/${chat.id}/jobs`, { clientKey: draft.key, text: draft.text, ...(acceptedOmissions ? { acceptedOmissions } : {}) });
+    else await api('POST', `/api/chats/${chat.id}/jobs`, { clientKey: draft.key, text: draft.text, config: latest.current, ...(acceptedOmissions ? { acceptedOmissions } : {}) });
     saveDraft(chat.id, null);
     setDraft({ text: '', key: newKey() });
     setOpen(null);
@@ -379,7 +388,7 @@ function Chat({ chat, state, setState, setChat, open, setOpen, onChanged }: {
               ? <button type="button" className="btn primary" onClick={() => setOpen('model')}>Modell wählen</button>
               : <button type="button" className="btn primary" onClick={() => setOpen('accounts')}>Konten öffnen</button>}
             {!active && !direct && new Set(open.blocked.map((b) => b.provider)).size === 1 && (
-              <button type="button" className="btn" onClick={() => { setConfig({ ...config, mode: 'direct', directProvider: otherProvider(open.blocked[0]!.provider) }); setOpen(null); }}>
+              <button type="button" className="btn" onClick={() => { setConfig((now) => ({ ...now, mode: 'direct', directProvider: otherProvider(open.blocked[0]!.provider) })); setOpen(null); }}>
                 Nur mit {ACCOUNT_LABEL[otherProvider(open.blocked[0]!.provider)]} weitermachen
               </button>
             )}

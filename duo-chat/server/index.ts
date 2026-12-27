@@ -35,12 +35,17 @@ if (config.demo && !store.getMeta('demo_seeded')) {
   store.setMeta('demo_seeded', '1');
 }
 
+// Erst die Konten lesen, sonst zeigt die App nach dem Start kurz „Nicht verknüpft“. Höchstens 15 Sekunden.
+await Promise.race([
+  connections.checkAll().catch((err) => log.error('Kontoprüfung', err)),
+  new Promise((r) => { setTimeout(r, 15_000); }),
+]);
+
 const app = buildApp({ config, store, connections, orchestrator, warnings });
 await app.listen({ host: '127.0.0.1', port: config.port });
 log.info(`Duo Chat läuft auf http://127.0.0.1:${config.port} (${config.demo ? 'Simulation' : 'Live'})`);
 if (!existsSync(new URL('../dist/index.html', import.meta.url))) log.warn('Die Oberfläche fehlt. Führe „npm run build“ aus und starte neu.');
 warnings.forEach((w) => log.warn(w));
-connections.checkAll().catch((err) => log.error('Kontoprüfung', err));
 
 let closing = false;
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

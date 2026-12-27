@@ -1,5 +1,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { loadConfig, stripPaidApiEnv } from '../server/config.ts';
 import { Connections, sameModel } from '../server/connections.ts';
@@ -9,7 +11,7 @@ import { formatModels, mergeModels, parseModels, parseStatusPage } from '../serv
 import { PLAN_SCOPE } from '../server/providers/openai-oauth.ts';
 import { OpenAIAdapter } from '../server/providers/openai.ts';
 import { ProviderError, type ProviderAdapter, type StreamRequest } from '../server/providers/types.ts';
-import { redact } from '../server/redact.ts';
+import { redact, redactKeys } from '../server/redact.ts';
 import { Store } from '../server/store.ts';
 import { KEY, chatConfig, key, setup, tempDir, until } from './helpers.ts';
 
@@ -81,9 +83,64 @@ describe('Sperre gegen automatische API-Umschaltung', () => {
     expect(read({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', isUsingOverage: true } })).toThrow(/Zusatznutzung/);
     expect(read({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected' } })).toThrow(/Nutzungslimit/);
     expect(read({ type: 'system', subtype: 'model_refusal_fallback', fallback_model: 'y' })).toThrow(/anderes Modell/);
+    // Die Startmeldung nennt nur den Wunsch. Es zählt, was in der Antwort steht.
+    const state = { served: null as string | null };
+    readClaudeMessage(init as any, state);
+    expect(readClaudeMessage({ type: 'result', subtype: 'success', is_error: false, result: '' } as any, state)).toEqual({ type: 'done', model: '' });
+    expect(read({ type: 'stream_event', event: { type: 'message_start', message: { model: 'anderes' } } })()).toEqual({ type: 'model', model: 'anderes' });
     // Gedankengänge erzeugen keinen sichtbaren Text.
     expect(read({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'geheim' } } })()).toEqual({ type: 'alive' });
   });
+
+  it('fragt über das echte Claude-Programm genau das gewählte Modell und erkennt ein fremdes', async () => {
+    const asked: any[] = [];
+    let answerAs: string | null = null;
+    // Nachbau der Anbieterseite, nur auf diesem Rechner. Kein Konto, kein Aufruf ins Netz.
+    const server = createServer((req, res) => {
+      let raw = '';
+      req.on('data', (d) => { raw += d; });
+      req.on('end', () => {
+        if (!/^\/v1\/messages(\?|$)/.test(req.url!)) return res.writeHead(404, { 'content-type': 'application/json' }).end('{}');
+        const body = JSON.parse(raw);
+        asked.push(body);
+        const send = (type: string, data: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        send('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: answerAs ?? body.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } });
+        send('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
+        send('content_block_delta', { index: 0, delta: { type: 'text_delta', text: 'OK' } });
+        send('content_block_stop', { index: 0 });
+        send('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } });
+        send('message_stop', {});
+        res.end();
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const adapter = new AnthropicAdapter(tempDir()) as any;
+    adapter.status = async () => ({ state: 'connected' });
+    const options = adapter.options.bind(adapter);
+    adapter.options = async (extra: object) => {
+      const o = await options(extra);
+      const { HTTPS_PROXY, HTTP_PROXY, https_proxy, http_proxy, ...env } = o.env;
+      return { ...o, env: { ...env, ANTHROPIC_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, ANTHROPIC_AUTH_TOKEN: 'nur-lokal' } };
+    };
+    const ask = async (model: string, effort: string | null) => {
+      const events: any[] = [];
+      for await (const e of adapter.stream({ model, system: 's', prompt: 'p', effort, length: 'kurz', signal: AbortSignal.timeout(20_000) })) if (e.type !== 'alive') events.push(e);
+      return events;
+    };
+    try {
+      const chosen = 'claude-opus-9-2';
+      const events = await ask(chosen, 'high');
+      expect(asked.map((b) => [b.model, b.tools ?? []])).toEqual([[chosen, []]]);
+      expect(events[0]).toEqual({ type: 'model', model: chosen });
+      expect(events.at(-1)).toEqual({ type: 'done', model: chosen });
+      answerAs = 'claude-haiku-9-1';
+      expect((await ask(chosen, null))[0]).toEqual({ type: 'model', model: answerAs });
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  }, 45_000);
 
   it('liest nur aktive Modelle aus der offiziellen Liste und übergibt sie über .env', () => {
     const row = ([name, state]: string[]) => `| claude-${name} | ${state} | N/A |`;
@@ -253,6 +310,16 @@ describe('ChatGPT-Anmeldung (Anbieter nachgebaut)', () => {
     expect(JSON.parse(sent[0]!.body)).not.toHaveProperty('max_output_tokens');
   });
 
+  it('schickt OpenAI genau das gewählte Modell und meldet, welches antwortet', async () => {
+    const fake = fakeOpenAI({ responses: () => sse({ type: 'response.created', response: { model: 'fremd' } }, { type: 'response.completed', response: { model: 'fremd' } }) });
+    const { adapter, url, back } = await login(fake);
+    await back(url.searchParams.get('state')!);
+    const events = [];
+    for await (const e of adapter.stream({ ...request(), model: 'modell-x' })) events.push(e);
+    expect(events).toEqual([{ type: 'model', model: 'fremd' }, { type: 'done', model: 'fremd' }]);
+    expect(JSON.parse(String(fake.requests.at(-1)!.body)).model).toBe('modell-x');
+  });
+
   it('wertet erst response.completed als Erfolg', async () => {
     const fake = fakeOpenAI({ responses: () => sse({ type: 'response.output_text.delta', delta: 'halb' }) });
     const { adapter, url, back } = await login(fake);
@@ -288,6 +355,10 @@ describe('Kleinteile', () => {
     expect(sameModel('a-1', '')).toBe(false);
   });
   it('entfernt Zugangsdaten aus Texten', () => {
+    // Der Export entfernt Schlüssel, lässt Programmcode und normale Sätze aber heil.
+    const code = 'const state = useState(null); code: function; Bearer authentication';
+    expect(redactKeys(code)).toBe(code);
+    expect(redactKeys('sk-abcdefgh12345 Bearer abcdefghijklmnopqrst12345')).toBe('[entfernt] Bearer [entfernt]');
     const out = redact(`Bearer abcdefghijkl refresh_token=geheim123456 sk-abcdefgh12345 ${jwt({ a: 1 }).replace('h.', 'eyJhbGciOiJ9.')}`);
     for (const s of ['abcdefghijkl', 'geheim123456', 'sk-abc', 'eyJhb']) expect(out).not.toContain(s);
   });

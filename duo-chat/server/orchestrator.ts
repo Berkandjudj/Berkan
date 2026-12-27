@@ -5,7 +5,7 @@ import {
   type PlannedStep, type ProviderId, type StreamEvent,
 } from '../shared/types.ts';
 import type { Config } from './config.ts';
-import { sameModel, type Adapters, type Connections } from './connections.ts';
+import { requireModel, type Adapters, type Connections } from './connections.ts';
 import { buildPrompt } from './prompts.ts';
 import { ProviderError } from './providers/types.ts';
 import { log, redact } from './redact.ts';
@@ -112,7 +112,7 @@ export class Orchestrator {
     return providers.flatMap((p) => this.connections.blockers(p, config.models[p].modelId, config.models[p].effort));
   }
 
-  createJob(chatId: string, input: { clientKey: string; text: string; acceptedOmissions?: string[] }): Job {
+  createJob(chatId: string, input: { clientKey: string; text: string; acceptedOmissions?: string[]; config?: ChatConfig }): Job {
     const known = this.store.jobByClientKey(input.clientKey);
     if (known) {
       if (known.chatId !== chatId) throw new Conflict('duplicate', 'Dieser Auftrag gehört zu einer anderen Unterhaltung.');
@@ -122,6 +122,11 @@ export class Orchestrator {
     if (!chat) throw new Conflict('not_found', 'Diese Unterhaltung gibt es nicht mehr.');
     const text = this.checkText(input.text);
     if (this.store.openJob(chatId)) throw new Conflict('busy', 'In dieser Unterhaltung läuft schon ein Auftrag.');
+    // Es gilt, was beim Senden auf dem Bildschirm stand, auch wenn ein anderes Gerät die Auswahl geändert hat.
+    if (input.config) {
+      this.store.setChatConfig(chatId, input.config);
+      chat.config = input.config;
+    }
     if (chat.config.mode === 'dialog' && !this.store.getMeta('sharing_ack')) {
       throw new Conflict('sharing_ack', 'Bestätige zuerst, dass beide Anbieter die Aufgabe und die Beiträge des anderen erhalten.');
     }
@@ -385,6 +390,7 @@ export class Orchestrator {
       let served: string | null = null;
       for await (const ev of abortable(events, signal)) {
         arm();
+        if (ev.type === 'model' || ev.type === 'done') requireModel(settings.modelId!, ev.model);
         if (ev.type === 'text') {
           this.emit(job.chatId, { type: 'text', messageId: message.id, offset: text.length, delta: ev.delta });
           text += ev.delta;
@@ -394,7 +400,6 @@ export class Orchestrator {
       }
       signal.throwIfAborted();
       if (served === null || !text.trim()) throw new ProviderError('incomplete', 'Das Modell hat keinen vollständigen Text geliefert.');
-      if (!sameModel(settings.modelId!, served)) throw new ProviderError('model_switched', `Statt des gewählten Modells hat ${served} geantwortet. Der Beitrag wird nicht verwendet.`);
       message = this.store.updateMessage(message.id, { status: 'complete', text, modelServed: served, finishedAt: Date.now() });
       this.connections.clearLimit(provider);
       this.finishMessage(job.id, message);
@@ -407,6 +412,8 @@ export class Orchestrator {
       }
       const err = reason instanceof ProviderError ? reason : new ProviderError('network', 'Die Verbindung zum Anbieter ist abgebrochen.');
       if (!(reason instanceof ProviderError)) log.error(`Fehler bei ${provider}`, reason);
+      // Text eines anderen Modells nie unter dem Namen des gewählten stehen lassen.
+      if (err.code === 'model_switched') text = '';
       const errorText = redact(err.message);
       if (!(err instanceof Blocked)) this.connections.noteFailure(provider, err);
       this.finishMessage(job.id, this.store.updateMessage(message.id, { status: 'failed', text, errorCode: err.code, errorText, finishedAt: Date.now() }));

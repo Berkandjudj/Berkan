@@ -179,14 +179,17 @@ export function choiceLabel(state: AppState, config: ChatConfig): string {
   return names.join(' + ') + (effort ? `, ${EFFORT[effort] ?? effort}` : '');
 }
 
-function Models({ c, config, onConfig, onState, onAccounts }: { c: ConnectionView; config: ChatConfig; onConfig: (c: ChatConfig) => void; onState: (s: AppState) => void; onAccounts: () => void }) {
+/** Ändert immer den neuesten Stand. Eine Modellprüfung kann dauern, inzwischen kann sich anderes geändert haben. */
+type Change = (change: (now: ChatConfig) => ChatConfig) => void;
+
+function Models({ c, config, onConfig, onState, onAccounts }: { c: ConnectionView; config: ChatConfig; onConfig: Change; onState: (s: AppState) => void; onAccounts: () => void }) {
   const [probing, setProbing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [costly, setCostly] = useState<ModelView | null>(null);
   const settings = config.models[c.provider];
   const current = c.models.find((m) => m.id === settings.modelId);
-  const set = (patch: Partial<typeof settings>) => onConfig({ ...config, models: { ...config.models, [c.provider]: { ...settings, ...patch } } });
-  const choose = (m: ModelView) => set({ modelId: m.id, effort: settings.effort && m.efforts.includes(settings.effort) ? settings.effort : null });
+  const set = (patch: (s: typeof settings) => Partial<typeof settings>) => onConfig((now) => ({ ...now, models: { ...now.models, [c.provider]: { ...now.models[c.provider], ...patch(now.models[c.provider]) } } }));
+  const choose = (m: ModelView) => set((s) => ({ modelId: m.id, effort: s.effort && m.efforts.includes(s.effort) ? s.effort : null }));
   // Ungeprüfte Modelle prüft der erste Tipp mit einer kurzen echten Anfrage.
   const pick = async (m: ModelView, acceptCost = false) => {
     setCostly(null);
@@ -252,7 +255,7 @@ function Models({ c, config, onConfig, onState, onAccounts }: { c: ConnectionVie
       )}
       {error && <p role="status" className="note error">{error}</p>}
       {current && current.efforts.length > 0 && (
-        <Chips label={`Denkstufe ${ACCOUNT_LABEL[c.provider]}`} value={settings.effort ?? ''} onChange={(v) => set({ effort: v || null })}
+        <Chips label={`Denkstufe ${ACCOUNT_LABEL[c.provider]}`} value={settings.effort ?? ''} onChange={(v) => set(() => ({ effort: v || null }))}
           options={[{ value: '', label: 'Auto' }, ...current.efforts.map((e) => ({ value: e, label: EFFORT[e] ?? e }))]} />
       )}
     </fieldset>
@@ -261,7 +264,7 @@ function Models({ c, config, onConfig, onState, onAccounts }: { c: ConnectionVie
 
 /** Der einzige Ort für alle Einstellungen eines Chats. */
 export function ModelMenu({ state, config, active, onConfig, onState, onClose, onAccounts }: {
-  state: AppState; config: ChatConfig; active: boolean; onConfig: (c: ChatConfig) => void; onState: (s: AppState) => void; onClose: () => void; onAccounts: () => void;
+  state: AppState; config: ChatConfig; active: boolean; onConfig: Change; onState: (s: AppState) => void; onClose: () => void; onAccounts: () => void;
 }) {
   const who = config.mode === 'dialog' ? 'both' : config.directProvider;
   const length = config.models[shownProviders(config)[0]!].length;
@@ -269,16 +272,16 @@ export function ModelMenu({ state, config, active, onConfig, onState, onClose, o
     <Sheet kind="menu" title="Modell" onClose={onClose}>
       {active && <p className="hint">Gilt ab der nächsten Aufgabe.</p>}
       <Chips<'both' | ProviderId> label="Wer antwortet" value={who} options={[{ value: 'both', label: 'Beide' }, { value: 'openai', label: 'ChatGPT' }, { value: 'anthropic', label: 'Claude' }]}
-        onChange={(v) => onConfig(v === 'both' ? { ...config, mode: 'dialog' } : { ...config, mode: 'direct', directProvider: v })} />
+        onChange={(v) => onConfig((now) => (v === 'both' ? { ...now, mode: 'dialog' } : { ...now, mode: 'direct', directProvider: v }))} />
       {shownProviders(config).map((p) => <Models key={p} c={state.connections[p]} config={config} onConfig={onConfig} onState={onState} onAccounts={onAccounts} />)}
       <details>
         <summary>Mehr</summary>
         {config.mode === 'dialog' && <>
-          <Chips label="Runden" value={config.rounds} options={([1, 2, 3] as const).map((r) => ({ value: r, label: String(r) }))} onChange={(rounds) => onConfig({ ...config, rounds })} />
-          <Chips label="Ergebnis schreibt" value={config.finalProvider} options={PROVIDERS.map((p) => ({ value: p, label: ACCOUNT_LABEL[p] }))} onChange={(finalProvider) => onConfig({ ...config, finalProvider })} />
+          <Chips label="Runden" value={config.rounds} options={([1, 2, 3] as const).map((r) => ({ value: r, label: String(r) }))} onChange={(rounds) => onConfig((now) => ({ ...now, rounds }))} />
+          <Chips label="Ergebnis schreibt" value={config.finalProvider} options={PROVIDERS.map((p) => ({ value: p, label: ACCOUNT_LABEL[p] }))} onChange={(finalProvider) => onConfig((now) => ({ ...now, finalProvider }))} />
         </>}
         <Chips<LengthHint> label="Länge" value={length} options={[{ value: 'kurz', label: 'Kurz' }, { value: 'mittel', label: 'Mittel' }, { value: 'ausführlich', label: 'Lang' }]}
-          onChange={(v) => onConfig({ ...config, models: { openai: { ...config.models.openai, length: v }, anthropic: { ...config.models.anthropic, length: v } } })} />
+          onChange={(v) => onConfig((now) => ({ ...now, models: { openai: { ...now.models.openai, length: v }, anthropic: { ...now.models.anthropic, length: v } } }))} />
       </details>
     </Sheet>
   );

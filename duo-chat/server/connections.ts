@@ -135,9 +135,8 @@ export class Connections {
       });
       let done = false;
       for await (const ev of events) {
-        if (ev.type !== 'done') continue;
-        done = true;
-        if (!sameModel(modelId, ev.model)) throw new ProviderError('model_switched', `Statt dieses Modells hat ${ev.model} geantwortet.`);
+        if (ev.type === 'model' || ev.type === 'done') requireModel(modelId, ev.model);
+        if (ev.type === 'done') done = true;
       }
       if (!done) throw new ProviderError('incomplete', 'Der Testaufruf endete ohne Abschluss.');
       this.store.saveModelCheck(provider, modelId, connectionId, true, null);
@@ -190,6 +189,14 @@ export class Connections {
     await this.check(provider);
     return result;
   }
+}
+
+/** Bricht ab, sobald ein anderes Modell antwortet als das gewählte oder der Anbieter keines nennt. */
+export function requireModel(requested: string, served: string) {
+  if (sameModel(requested, served)) return;
+  throw new ProviderError('model_switched', served
+    ? `Statt des gewählten Modells hat ${served} geantwortet. Der Beitrag wird nicht verwendet.`
+    : 'Der Anbieter hat nicht gemeldet, welches Modell geantwortet hat. Der Beitrag wird nicht verwendet.');
 }
 
 /** Gleiche Kennung oder datierte Ausgabe derselben Kennung, etwa „name“ und „name-2026-01-31“. */

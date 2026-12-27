@@ -56,13 +56,13 @@ describe('HTTP-Schnittstelle', () => {
   });
 
   it('führt, exportiert und löscht einen Chat', async () => {
-    const { call, store, orchestrator } = await server({ reply: (p, req) => `${p} ${req.meta.stepKey} Bearer geheimgeheim` });
+    const { call, store, orchestrator } = await server({ reply: (p, req) => `${p} ${req.meta.stepKey} Bearer geheim4geheim7geheim9x` });
     const chat = store.createChat(chatConfig());
     const job = (await call('POST', `/api/chats/${chat.id}/jobs`, { clientKey: key(), text: 'Meine Aufgabe' })).json() as Job;
     await orchestrator.idle();
     const md = (await call('GET', `/api/chats/${chat.id}/export.md`)).body;
     for (const s of ['# Meine Aufgabe', 'OpenAI an Claude: Einstieg', 'Schlussbeitrag', 'Bezug: Beitrag 2', 'simulation-openai-1', 'Status: fertig']) expect(md).toContain(s);
-    expect(md).not.toContain('geheimgeheim');
+    expect(md).not.toContain('geheim4geheim7geheim9x');
     expect((await call('DELETE', `/api/chats/${chat.id}`)).statusCode).toBe(200);
     expect(store.getJob(job.id)).toBeNull();
     expect(store.jobMessages(job.id)).toEqual([]);

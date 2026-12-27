@@ -11,13 +11,13 @@ const shots = process.env.E2E_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const html = readFileSync(new URL('../dist-browser/index.html', import.meta.url), 'utf8');
 const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'";
-// Nachbau von claude.use("sample"): merkt sich Aufrufe, „#ablehnen“ verweigert die Erlaubnis, „[limit]“ meldet das Nutzungslimit.
+// Nachbau von claude.use("sample"): merkt sich Aufrufe, „#ablehnen“ verweigert die Erlaubnis, „[limit]“ meldet das Nutzungslimit, „[fremd]“ antwortet mit einem anderen Modell.
 const fake = `<script>window.calls=[];window.claude={use:async(n)=>n!=='sample'?null:async(input,o)=>{
   const text=input.at(-1).content; calls.push({model:o.model??null,effort:o.effort??null,cache:o.cache,text});
   if(parent.location.hash==='#ablehnen') throw {code:'not_granted',message:'x'};
   if(text.includes('[limit]')) throw {code:'rate_limited',reason:'usage_limit',message:'x'};
   let whole=''; for(const w of ['Echte ','Antwort ','von ','Claude.']){await new Promise(r=>setTimeout(r,60)); if(o.signal?.aborted) throw {code:'cancelled',message:'x'}; whole+=w; o.onText?.({text:whole,delta:w});}
-  return {text:whole,truncated:false,...(o.model?{modelApplied:o.model}:{})};
+  return {text:whole,truncated:false,...(o.model&&!text.includes('[fremd]')?{modelApplied:o.model}:{})};
 }}</script>`;
 const server = createServer((req, res) => {
   if (req.url === '/app') return res.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': csp }).end(html);
@@ -97,13 +97,20 @@ async function real() {
   assert.deepEqual([last.model, last.effort, last.cache], [named, 'high', false]);
   assert.match(last.text, /Hallo Claude/);
   assert.equal(await app.getByText('Beispielantworten').count(), 0);
+  assert.equal(await app.locator('article.result.complete header code').textContent(), named, 'Angezeigt wird das gefragte Modell');
+  const copied = await page.frames()[1].evaluate(async () => (await fetch(`/api/chats/${location.hash.slice(1)}/export.md`)).text());
+  assert.ok(!copied.includes('Simulation'), 'Echte Antworten gelten im Verlauf nicht als Simulation');
   await shot('link-4-antwort');
   await page.reload();
   await app.locator('article.result.complete').waitFor();
+  await ask('Bitte [fremd]');
+  await app.getByText('Claude hätte ein anderes benutzt').first().waitFor();
+  assert.equal(await app.getByText('Echte Antwort von Claude.').count(), 1, 'Fremde Antwort wird nicht angezeigt');
+  await app.getByRole('button', { name: 'Stopp' }).click();
   await ask('Noch etwas [limit]');
   await app.getByText('Dein Claude-Nutzungslimit ist erreicht.').first().waitFor();
   assert.deepEqual(errors, []);
-  console.log('ok  Claude verknüpfen, echte Antwort mit Modell und Denkstufe, Limit');
+  console.log('ok  Claude verknüpfen, echte Antwort mit Modell und Denkstufe, Limit, fremdes Modell');
 }
 
 async function denied() {

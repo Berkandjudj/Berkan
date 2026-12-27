@@ -26,6 +26,8 @@ export type ProviderEvent =
   | { type: 'text'; delta: string }
   /** Lebenszeichen ohne sichtbaren Text, etwa während des Nachdenkens. */
   | { type: 'alive' }
+  /** Der Anbieter nennt das Modell, das gerade antwortet. Kommt schon vor dem ersten Text. */
+  | { type: 'model'; model: string }
   | { type: 'done'; model: string };
 
 export interface AccountStatus {

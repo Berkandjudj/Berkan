@@ -69,7 +69,11 @@ async function route(method: string, path: string, body: any): Promise<unknown> 
     case 'DELETE chats': await orchestrator.deleteChat(id); return {};
     case 'PUT chats/config': store.setChatConfig(id, body); return {};
     case 'GET chats/context': return orchestrator.preview(id);
-    case 'GET chats/export.md': return exportMarkdown(chat(id), true);
+    case 'GET chats/export.md': {
+      const c = chat(id);
+      // Echte Claude-Antworten nicht als Simulation ausgeben.
+      return exportMarkdown(c, c.messages.every((m) => !m.modelRequested || m.modelRequested.startsWith('simulation-')));
+    }
     case 'POST chats/jobs': return orchestrator.createJob(id, body);
     case 'POST jobs/additions': return orchestrator.addition(id, body);
     case 'POST jobs/pause': return orchestrator.pause(id);

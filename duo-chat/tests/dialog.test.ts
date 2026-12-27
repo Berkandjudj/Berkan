@@ -218,6 +218,36 @@ describe('Ausfall und Wiederaufnahme', () => {
     const job = t.orchestrator.createJob(chat.id, { clientKey: key(), text: 'x' });
     await t.orchestrator.idle();
     expect(t.store.getJob(job.id)!.pause!.code).toBe('model_switched');
+    // Der fremde Text bleibt nicht unter dem Namen des gewählten Modells stehen.
+    expect(t.store.jobMessages(job.id).find((m) => m.author === 'openai')).toMatchObject({ status: 'failed', text: '', modelServed: null });
+  });
+
+  it('bricht schon vor dem ersten Text ab, wenn sich ein anderes Modell meldet, und bei fehlender Angabe', async () => {
+    for (const served of ['anderes-modell', '']) {
+      const t = await setup();
+      let went = 0;
+      t.adapters.openai.stream = async function* () {
+        yield served ? { type: 'model', model: served } : { type: 'done', model: '' };
+        went++;
+        yield { type: 'text', delta: 'zu spät' };
+      };
+      const chat = t.store.createChat(chatConfig({ mode: 'direct' }));
+      const job = t.orchestrator.createJob(chat.id, { clientKey: key(), text: 'x' });
+      await t.orchestrator.idle();
+      expect(t.store.getJob(job.id)!.pause!.code).toBe('model_switched');
+      expect(went).toBe(0);
+    }
+  });
+
+  it('nimmt das Modell, das beim Senden auf dem Bildschirm stand', async () => {
+    const t = await setup();
+    const chat = t.store.createChat(chatConfig({ mode: 'direct', directProvider: 'openai' }));
+    const shown = chatConfig({ mode: 'direct', directProvider: 'anthropic' });
+    const job = t.orchestrator.createJob(chat.id, { clientKey: key(), text: 'x', config: shown });
+    await t.orchestrator.idle();
+    expect(t.calls.map((c) => [c.provider, c.req.model])).toEqual([['anthropic', 'simulation-anthropic-1']]);
+    expect(t.store.getJob(job.id)!.config).toEqual(shown);
+    expect(t.store.getChat(chat.id)!.config).toEqual(shown);
   });
 
   it('hält nach einem Neustart an und wiederholt nichts von selbst', async () => {

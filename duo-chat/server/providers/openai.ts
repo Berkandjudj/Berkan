@@ -133,6 +133,9 @@ export class OpenAIAdapter implements ProviderAdapter {
           case 'response.refusal.delta':
             yield { type: 'text', delta: ev.delta };
             break;
+          case 'response.created':
+            yield ev.response.model ? { type: 'model', model: ev.response.model } : { type: 'alive' };
+            break;
           case 'response.completed':
             yield { type: 'done', model: ev.response.model };
             return;
