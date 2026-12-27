@@ -32,6 +32,7 @@ const real: ChatConfig = { ...first, mode: 'direct', models: { openai: { ...sett
 /** Nach dem Verknüpfen oder Trennen passen die alten Modelle nicht mehr. */
 async function relink() {
   await connections.checkAll();
+  store.setMeta('last_config', '');
   for (const c of store.listChats()) store.setChatConfig(c.id, linked() ? real : first);
 }
 async function connect(p: ProviderId) {
@@ -62,10 +63,7 @@ async function route(method: string, path: string, body: any): Promise<unknown> 
     case 'GET state': return state();
     case 'POST sharing-ack': store.setMeta('sharing_ack', '1'); return state();
     case 'GET chats': return id ? chat(id) : store.listChats();
-    case 'POST chats': {
-      const latest = store.listChats()[0];
-      return store.createChat({ ...((latest && store.getChat(latest.id)?.config) ?? (linked() ? real : first)), ...(linked() ? { mode: 'direct', directProvider: 'anthropic' } : { mode: 'dialog' }), rounds: 2 });
-    }
+    case 'POST chats': return store.createChat({ ...(orchestrator.lastConfig() ?? (linked() ? real : first)), ...(linked() ? { mode: 'direct', directProvider: 'anthropic' } : { mode: 'dialog' }), rounds: 2 });
     case 'DELETE chats': await orchestrator.deleteChat(id); return {};
     case 'PUT chats/config': store.setChatConfig(id, body); return {};
     case 'GET chats/context': return orchestrator.preview(id);

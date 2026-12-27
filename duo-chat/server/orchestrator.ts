@@ -263,9 +263,19 @@ export class Orchestrator {
     return next;
   }
 
+  /** Auswahl des neuesten Chats, sonst die des zuletzt gelöschten. */
+  lastConfig(): ChatConfig | null {
+    const latest = this.store.listChats()[0];
+    const kept = this.store.getMeta('last_config');
+    return (latest && this.store.getChat(latest.id)?.config) ?? (kept ? JSON.parse(kept) as ChatConfig : null);
+  }
+
   async deleteChat(chatId: string) {
     const open = this.store.openJob(chatId);
     if (open) await this.stop(open.id);
+    // Auch nach dem Löschen des letzten Chats behält der nächste die gewählten Modelle.
+    const chat = this.store.getChat(chatId);
+    if (chat) this.store.setMeta('last_config', JSON.stringify(chat.config));
     this.store.deleteChat(chatId);
   }
 

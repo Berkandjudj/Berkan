@@ -6,7 +6,7 @@ Stand: 27. Dezember 2026, Node.js 22.24, Linux, Chromium über Playwright.
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` | 54 von 54 bestanden |
+| `npm test` | 55 von 55 bestanden |
 | `npm run e2e`, 390 Pixel hell und Desktop dunkel | 14 von 14 Abläufen bestanden |
 | `npm run e2e:browser-demo`, Link ohne Server, 390 Pixel | 4 von 4 Abläufen bestanden, Claude dabei nachgebaut |
 | `npm run typecheck` | ohne Fehler |

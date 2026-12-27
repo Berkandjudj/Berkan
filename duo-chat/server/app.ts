@@ -146,9 +146,8 @@ export function buildApp({ config, store, connections, orchestrator, warnings }:
   // Chats
   app.get('/api/chats', async () => store.listChats());
   app.post('/api/chats', async () => {
-    const latest = store.listChats()[0];
     // Modelle übernehmen, aber jeder neue Chat beginnt als gemeinsamer Dialog mit zwei Runden.
-    const base = (latest && store.getChat(latest.id)?.config) ?? (config.demo ? DEMO_CONFIG : DEFAULT_CONFIG);
+    const base = orchestrator.lastConfig() ?? (config.demo ? DEMO_CONFIG : DEFAULT_CONFIG);
     return store.createChat({ ...base, mode: 'dialog', rounds: 2 });
   });
   const chatOr404 = (chatId: string) => {

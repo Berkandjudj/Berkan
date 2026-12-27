@@ -239,6 +239,16 @@ describe('Ausfall und Wiederaufnahme', () => {
     }
   });
 
+  it('behält die Modellwahl, wenn der letzte Chat gelöscht wird', async () => {
+    const t = await setup();
+    expect(t.orchestrator.lastConfig()).toBeNull();
+    const chosen = chatConfig({ mode: 'direct', directProvider: 'anthropic' });
+    const chat = t.store.createChat(chosen);
+    await t.orchestrator.deleteChat(chat.id);
+    expect(t.store.listChats()).toEqual([]);
+    expect(t.orchestrator.lastConfig()).toEqual(chosen);
+  });
+
   it('nimmt das Modell, das beim Senden auf dem Bildschirm stand', async () => {
     const t = await setup();
     const chat = t.store.createChat(chatConfig({ mode: 'direct', directProvider: 'openai' }));

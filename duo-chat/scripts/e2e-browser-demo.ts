@@ -109,6 +109,18 @@ async function real() {
   await app.getByRole('button', { name: 'Stopp' }).click();
   await ask('Noch etwas [limit]');
   await app.getByText('Dein Claude-Nutzungslimit ist erreicht.').first().waitFor();
+  await app.getByRole('button', { name: 'Menü' }).click();
+  await app.getByRole('button', { name: /löschen$/ }).first().click();
+  await app.getByRole('button', { name: 'Endgültig löschen' }).click();
+  await app.getByText('Was möchtest du wissen?').waitFor();
+  assert.match(await app.getByRole('button', { name: /^Modell: / }).innerText(), /Opus/, 'Nach dem Löschen bleibt das Modell gewählt');
+  await app.getByRole('button', { name: 'Menü' }).click();
+  await app.getByRole('button', { name: 'Konten' }).click();
+  await app.getByRole('button', { name: 'Prüfen' }).click();
+  await app.getByText(/^Alles da/).waitFor();
+  await app.getByRole('button', { name: 'Schließen' }).click();
+  await ask('Wieder da');
+  await app.locator('article.result.complete').waitFor();
   assert.deepEqual(errors, []);
   console.log('ok  Claude verknüpfen, echte Antwort mit Modell und Denkstufe, Limit, fremdes Modell');
 }
