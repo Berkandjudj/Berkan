@@ -3,13 +3,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { build } from 'vite';
+import { parseModels } from '../server/providers/claude-models.ts';
 
-// Benannte Modelle für echtes Claude im Link, etwa DUO_LINK_MODELS="Name=kennung,Name=kennung". Ohne Angabe wählt Claude selbst.
-const linkModels = (process.env.DUO_LINK_MODELS ?? '').split(',').filter(Boolean).map((m) => {
-  const [label, id] = m.split('=').map((x) => x.trim());
-  if (!label || !id) throw new Error(`DUO_LINK_MODELS: „${m}“ ist nicht Name=kennung`);
-  return { id, label };
-});
+// Benannte Modelle für echtes Claude im Link. Ohne Angabe wählt Claude selbst.
+const linkModels = parseModels(process.env.DUO_CLAUDE_MODELS);
 const at = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const result = await build({
   configFile: false,

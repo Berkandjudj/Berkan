@@ -25,7 +25,7 @@ const store = new Store(path.join(config.dataDir, config.demo ? 'demo.db' : 'liv
 const demo = { delayMs: Number(process.env.DUO_DEMO_DELAY_MS) || 45 };
 const adapters: Adapters = config.demo
   ? { openai: new SimulatedAdapter('openai', store, demo), anthropic: new SimulatedAdapter('anthropic', store, demo) }
-  : { openai: new OpenAIAdapter(store, config.oauthPort), anthropic: new AnthropicAdapter(config.dataDir) };
+  : { openai: new OpenAIAdapter(store, config.oauthPort), anthropic: new AnthropicAdapter(config.dataDir, { models: config.claudeModels }) };
 const connections = new Connections(store, adapters);
 const orchestrator = new Orchestrator(store, adapters, connections, config);
 orchestrator.recover();

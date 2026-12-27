@@ -5,9 +5,10 @@ import { loadConfig, stripPaidApiEnv } from '../server/config.ts';
 import { Connections, sameModel } from '../server/connections.ts';
 import { AnthropicAdapter, judgeAuth, readClaudeMessage } from '../server/providers/anthropic.ts';
 import { claudeEnv } from '../server/providers/claude-cli.ts';
+import { formatModels, mergeModels, parseModels, parseStatusPage } from '../server/providers/claude-models.ts';
 import { PLAN_SCOPE } from '../server/providers/openai-oauth.ts';
 import { OpenAIAdapter } from '../server/providers/openai.ts';
-import type { StreamRequest } from '../server/providers/types.ts';
+import { ProviderError, type ProviderAdapter, type StreamRequest } from '../server/providers/types.ts';
 import { redact } from '../server/redact.ts';
 import { Store } from '../server/store.ts';
 import { KEY, chatConfig, key, setup, tempDir, until } from './helpers.ts';
@@ -68,7 +69,7 @@ describe('Sperre gegen automatische API-Umschaltung', () => {
     expect(env).not.toHaveProperty('ANTHROPIC_API_KEY');
     expect(env).not.toHaveProperty('CLAUDE_CODE_OAUTH_TOKEN');
     expect(env).not.toHaveProperty('DUO_SECRET_KEY');
-    expect(env).toMatchObject({ CLAUDE_CODE_MAX_RETRIES: '0', ENABLE_CLAUDEAI_MCP_SERVERS: 'false' });
+    expect(env).toMatchObject({ CLAUDE_CODE_MAX_RETRIES: '0', CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK: '1', ENABLE_CLAUDEAI_MCP_SERVERS: 'false' });
   });
 
   it('bricht ab, wenn Claude Schlüssel, Zusatznutzung oder ein anderes Modell verwenden will', () => {
@@ -82,6 +83,42 @@ describe('Sperre gegen automatische API-Umschaltung', () => {
     expect(read({ type: 'system', subtype: 'model_refusal_fallback', fallback_model: 'y' })).toThrow(/anderes Modell/);
     // Gedankengänge erzeugen keinen sichtbaren Text.
     expect(read({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'geheim' } } })()).toEqual({ type: 'alive' });
+  });
+
+  it('liest nur aktive Modelle aus der offiziellen Liste und übergibt sie über .env', () => {
+    const row = ([name, state]: string[]) => `| claude-${name} | ${state} | N/A |`;
+    const page = ['| API model name | Current state | Deprecated |', ...[
+      ['fable-9', 'Active'], ['opus-9-1', 'Active'], ['opus-9-2', 'Active'], ['opus-4-6', 'Active'], ['opus-3-20250101', 'Retired'],
+      ['opus-4-5-20250101', 'Deprecated'], ['geheim-9', 'Active'], ['haiku-4-5-20250101', 'Active'],
+    ].map(row)].join('\n');
+    const models = parseStatusPage(page);
+    expect(models.map((m) => [m.label, !!m.older, !!m.extraCost, m.efforts.length])).toEqual([
+      ['Opus 9.2', false, false, 5], ['Opus 9.1', true, false, 5], ['Opus 4.6', true, false, 4], ['Haiku 4.5', false, false, 0], ['Fable 9', false, true, 5],
+    ]);
+    expect(parseModels(formatModels(models))).toEqual(models);
+    expect(() => parseModels('nur ein Name')).toThrow(/DUO_CLAUDE_MODELS/);
+    const reported = [{ id: 'claude-opus-9-2[1m]', label: 'Opus', description: null, efforts: [] }, { id: 'neu', label: 'Neu', description: null, efforts: [] }];
+    expect(mergeModels(models, reported).map((m) => m.label)).toEqual([...models.map((m) => m.label), 'Neu']);
+  });
+
+  it('testet ein Modell mit möglichen Zusatzkosten nur nach Zustimmung und sperrt bei Abrechnung nur dieses', async () => {
+    const store = new Store(path.join(tempDir(), 'x.db'), 'a'.repeat(64));
+    let calls = 0;
+    const model = { id: 'teuer', label: 'Teuer', description: null, efforts: [], extraCost: true };
+    const adapter = {
+      id: 'anthropic', simulated: false, needsTerms: false,
+      status: async () => ({ state: 'connected', label: null, text: '', release: { state: 'granted', text: '' } }),
+      listModels: async () => [model],
+      async *stream() { calls++; throw new ProviderError('extra_billing', 'Zusatznutzung'); },
+    } as unknown as ProviderAdapter;
+    const connections = new Connections(store, { openai: adapter, anthropic: adapter });
+    await connections.check('anthropic');
+    await expect(connections.probe('anthropic', 'teuer')).rejects.toMatchObject({ code: 'extra_billing' });
+    expect(calls).toBe(0);
+    const view = await connections.probe('anthropic', 'teuer', true);
+    expect(calls).toBe(1);
+    expect(view.models[0]!.state).toBe('blocked');
+    expect(view.limit.reached).toBe(false);
   });
 
   it('erkennt fremde Claude-Zugänge und nutzt sie nicht', () => {
@@ -98,7 +135,7 @@ describe('Sperre gegen automatische API-Umschaltung', () => {
     const login = async (script: string, env: NodeJS.ProcessEnv = { BROWSER: 'x' }) => {
       writeFileSync(program, `#!/bin/sh\n${script}\n`, { mode: 0o700 });
       let connected = 0;
-      const adapter = new AnthropicAdapter(dir, () => program, { PATH: process.env.PATH, ANTHROPIC_API_KEY: 'x', ...env });
+      const adapter = new AnthropicAdapter(dir, { loginProgram: () => program, source: { PATH: process.env.PATH, ANTHROPIC_API_KEY: 'x', ...env } });
       const step = await adapter.connect(() => { connected++; });
       return { step, connected: () => connected };
     };

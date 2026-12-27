@@ -85,7 +85,7 @@ async function route(method: string, path: string, body: any): Promise<unknown> 
       await relink();
       return { result, state: state() };
     }
-    case 'POST providers/probe': await connections.probe(id as ProviderId, body.modelId); return state();
+    case 'POST providers/probe': await connections.probe(id as ProviderId, body.modelId, body.acceptCost); return state();
   }
   throw new Conflict('not_found', 'Nicht gefunden.');
 }

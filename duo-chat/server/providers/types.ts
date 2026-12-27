@@ -41,6 +41,10 @@ export interface CatalogModel {
   label: string;
   description: string | null;
   efforts: string[];
+  /** Ältere Version, im Menü eingeklappt. */
+  older?: boolean;
+  /** Kann je nach Tarif bezahlte Zusatznutzung auslösen. */
+  extraCost?: boolean;
 }
 
 export interface DisconnectResult { revoked: boolean; text: string }

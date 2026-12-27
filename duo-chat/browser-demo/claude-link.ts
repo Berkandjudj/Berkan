@@ -1,4 +1,5 @@
 import type { ConnectStep, ProviderId } from '../shared/types.ts';
+import { sameModel } from '../server/connections.ts';
 import type { Store } from '../server/store.ts';
 import { SimulatedAdapter } from '../server/providers/simulated.ts';
 import { ProviderError, type AccountStatus, type CatalogModel, type DisconnectResult, type ProviderAdapter, type ProviderEvent, type StreamRequest } from '../server/providers/types.ts';
@@ -10,11 +11,12 @@ type Sample = (input: { role: 'user'; content: string }[], options: {
 }) => Promise<SampleResult>;
 declare global { interface Window { claude?: { use(name: string): Promise<unknown> } } }
 
-/** Modelle kommen aus dem Bauschritt (DUO_LINK_MODELS), nicht aus dem Quelltext. */
-declare const __LINK_MODELS__: { id: string; label: string }[];
+/** Modelle kommen aus dem Bauschritt (DUO_CLAUDE_MODELS), nicht aus dem Quelltext. Der Link kennt nur drei Stufen. */
+declare const __LINK_MODELS__: CatalogModel[];
+const EFFORTS = ['low', 'medium', 'high'];
 export const AUTO_MODEL = 'claude-auto';
 export const LINK_MODELS: CatalogModel[] = [
-  ...__LINK_MODELS__.map((m) => ({ ...m, description: null, efforts: ['low', 'medium', 'high'] })),
+  ...__LINK_MODELS__.map((m) => ({ ...m, efforts: m.efforts.filter((e) => EFFORTS.includes(e)) })),
   { id: AUTO_MODEL, label: 'Automatisch', description: 'Claude wählt das Modell selbst', efforts: [] },
 ];
 
@@ -99,7 +101,7 @@ export class LinkAdapter implements ProviderAdapter {
     const done = end as { result: SampleResult } | { error: unknown };
     if ('error' in done) throw done.error;
     if (done.result.truncated) throw new ProviderError('incomplete', 'Claude hat die maximale Antwortlänge erreicht.');
-    if (named && done.result.modelApplied !== req.model) throw new ProviderError('model_switched', 'Dein Konto bietet dieses Modell hier nicht an. Claude hätte ein anderes benutzt.');
+    if (named && !sameModel(req.model, done.result.modelApplied ?? '')) throw new ProviderError('model_switched', 'Dein Konto bietet dieses Modell hier nicht an. Claude hätte ein anderes benutzt.');
     yield { type: 'done', model: req.model };
   }
 }

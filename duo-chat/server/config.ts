@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { parseModels } from './providers/claude-models.ts';
+import type { CatalogModel } from './providers/types.ts';
 
 export interface Config {
   demo: boolean;
@@ -9,6 +11,7 @@ export interface Config {
   allowedHost: string;
   timeoutMs: number;
   oauthPort: number;
+  claudeModels: CatalogModel[];
   /** Zeichen früherer Nachrichten, die höchstens mitgeschickt werden. */
   historyLimit: number;
   /** Zeichen einer einzelnen Nutzernachricht. */
@@ -36,6 +39,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, argv: string[] = []): Config 
     allowedHost: (env.DUO_ALLOWED_HOST || '').trim().toLowerCase(),
     timeoutMs: num(env.DUO_TIMEOUT_SECONDS, 300, 'DUO_TIMEOUT_SECONDS') * 1000,
     oauthPort: num(env.DUO_OAUTH_PORT, 1455, 'DUO_OAUTH_PORT'),
+    claudeModels: parseModels(env.DUO_CLAUDE_MODELS),
     historyLimit: 60_000,
     messageLimit: 40_000,
     promptLimit: 300_000,

@@ -10,9 +10,10 @@
   "scripts": {
     "setup": "node scripts/setup.ts",
     "password": "node scripts/password.ts",
+    "models": "node scripts/models.ts",
     "build": "vite build",
     "demo": "vite build && node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.ts --demo",
-    "build:browser-demo": "node scripts/build-browser-demo.ts",
+    "build:browser-demo": "node --env-file-if-exists=.env scripts/build-browser-demo.ts",
     "e2e:browser-demo": "node scripts/e2e-browser-demo.ts",
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.ts",
     "claude:login": "node --env-file-if-exists=.env scripts/claude-login.ts",

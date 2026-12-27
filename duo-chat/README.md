@@ -25,11 +25,7 @@ Mit `[ausfall]` oder `[limit]` im Aufgabentext spielst du einen Ausfall oder ein
 
 `npm run build:browser-demo` baut die Simulation als eine einzelne Datei: `dist-browser/index.html`. Sie läuft ganz im Browser, auch auf dem Handy. Chats bleiben nur in diesem Browser gespeichert.
 
-Als private Seite auf claude.ai mit der Berechtigung `sample` antwortet nach „Mit Claude anmelden“ das echte Claude über das Konto des Betrachters. Claude fragt vorher um Erlaubnis. ChatGPT gibt es dort nicht. Benannte Modelle legst du beim Bauen fest, sonst wählt Claude selbst:
-
-```bash
-DUO_LINK_MODELS="Name=modellkennung,Name=modellkennung" npm run build:browser-demo
-```
+Als private Seite auf claude.ai mit der Berechtigung `sample` antwortet nach „Mit Claude anmelden“ das echte Claude über das Konto des Betrachters. Claude fragt vorher um Erlaubnis. ChatGPT gibt es dort nicht. Die Modelle im Menü kommen aus `DUO_CLAUDE_MODELS` in `.env`, siehe [Modelle](#modelle). Ohne Angabe wählt Claude selbst.
 
 ## Live-Betrieb einrichten
 
@@ -37,7 +33,7 @@ Lies vorher die [Zugangsprüfung](docs/ZUGANG.md). Dort steht, was die Anbieter 
 
 ```bash
 npm install
-npm run setup      # legt .env mit einem Verschlüsselungsschlüssel an
+npm run setup      # legt .env mit Schlüssel und aktueller Claude-Modellliste an
 npm run build
 ```
 
@@ -61,9 +57,14 @@ ssh -L 1455:127.0.0.1:1455 -L 4317:127.0.0.1:4317 dein-server
 
 Öffne danach auf dem Laptop http://127.0.0.1:4317. Den Tunnel brauchst du nur zum Anmelden und Erneuern. OpenAI beschreibt für eigene Server einen anderen Weg, nämlich lokal anmelden und die Zugangsdaten sicher übertragen. Der Tunnel ist nicht dokumentiert.
 
-### Modelle freischalten
+### Modelle
 
 Tippe in der Eingabeleiste auf den Modellknopf. Dort wählst du, wer antwortet, das Modell und die Denkstufe. Der erste Tipp auf ein Modell schickt eine kurze Testanfrage über deinen Tarif. Klappt sie, ist das Modell gewählt.
+
+- **Claude:** `npm run setup` liest alle aktiven Modelle aus [Anthropics Statusliste](https://platform.claude.com/docs/en/about-claude/model-deprecations). Ältere Versionen stehen unter „Weitere Modelle“. `npm run models` holt die Liste neu.
+- **ChatGPT:** Die Liste meldet dein Konto.
+- **Fable:** Kann je nach Abo über bezahlte Zusatznutzung laufen. Die App fragt deshalb vor der ersten Anfrage.
+- Ob dein Abo eine ältere Version zulässt, zeigt erst die Testanfrage. Scheitert sie, bleibt das Modell gesperrt.
 
 ## Zugriff vom iPhone
 

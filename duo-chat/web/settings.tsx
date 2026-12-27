@@ -182,17 +182,20 @@ export function choiceLabel(state: AppState, config: ChatConfig): string {
 function Models({ c, config, onConfig, onState, onAccounts }: { c: ConnectionView; config: ChatConfig; onConfig: (c: ChatConfig) => void; onState: (s: AppState) => void; onAccounts: () => void }) {
   const [probing, setProbing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [costly, setCostly] = useState<ModelView | null>(null);
   const settings = config.models[c.provider];
   const current = c.models.find((m) => m.id === settings.modelId);
   const set = (patch: Partial<typeof settings>) => onConfig({ ...config, models: { ...config.models, [c.provider]: { ...settings, ...patch } } });
   const choose = (m: ModelView) => set({ modelId: m.id, effort: settings.effort && m.efforts.includes(settings.effort) ? settings.effort : null });
   // Ungeprüfte Modelle prüft der erste Tipp mit einer kurzen echten Anfrage.
-  const pick = async (m: ModelView) => {
+  const pick = async (m: ModelView, acceptCost = false) => {
+    setCostly(null);
     if (m.state === 'verified') return choose(m);
+    if (m.extraCost && !acceptCost) return setCostly(m);
     setProbing(m.id);
     setError(null);
     try {
-      const s = await api<AppState>('POST', `/api/providers/${c.provider}/probe`, { modelId: m.id });
+      const s = await api<AppState>('POST', `/api/providers/${c.provider}/probe`, { modelId: m.id, acceptCost });
       onState(s);
       const now = s.connections[c.provider].models.find((x) => x.id === m.id);
       if (now?.state === 'verified') choose(now);
@@ -203,6 +206,28 @@ function Models({ c, config, onConfig, onState, onAccounts }: { c: ConnectionVie
       setProbing(null);
     }
   };
+  const row = (m: ModelView) => (
+    <div key={m.id}>
+      <label className="model">
+        <input type="radio" className="sr" name={`model-${c.provider}`} checked={m.id === settings.modelId} disabled={probing !== null} onChange={() => void pick(m)} />
+        <span>
+          <strong>{m.label}</strong>
+          <small>{probing === m.id ? 'Wird geprüft' : m.state === 'blocked' ? `Gesperrt: ${m.reason} Antippen prüft erneut.` : m.extraCost ? 'Kann je nach Abo extra kosten.' : m.state === 'listed' ? 'Erster Tipp schickt eine kurze Testanfrage.' : m.description}</small>
+        </span>
+        <Icon name="check" />
+      </label>
+      {costly?.id === m.id && (
+        <div className="connect-step" role="alert">
+          <p>{m.label} läuft je nach Abo über bezahlte Zusatznutzung. Schon die Testanfrage und jede Antwort können Geld kosten.</p>
+          <p className="row">
+            <button type="button" className="btn small" onClick={() => void pick(m, true)}>Trotzdem nutzen</button>
+            <button type="button" className="btn small quiet" onClick={() => setCostly(null)}>Abbrechen</button>
+          </p>
+        </div>
+      )}
+    </div>
+  );
+  const older = c.models.filter((m) => m.older);
   if (!usable(c)) {
     return (
       <div className="models">
@@ -218,16 +243,13 @@ function Models({ c, config, onConfig, onState, onAccounts }: { c: ConnectionVie
       {settings.modelId && !current && <p className="note error">„{settings.modelId}“ steht nicht mehr in deinem Konto. Wähle ein anderes Modell.</p>}
       {c.modelsError && <p className="note error">{c.modelsError}</p>}
       {!c.models.length && !c.modelsError && <p className="hint">Dein Konto meldet keine Textmodelle.</p>}
-      {c.models.map((m) => (
-        <label key={m.id} className="model">
-          <input type="radio" className="sr" name={`model-${c.provider}`} checked={m.id === settings.modelId} disabled={probing !== null} onChange={() => void pick(m)} />
-          <span>
-            <strong>{m.label}</strong>
-            <small>{probing === m.id ? 'Wird geprüft' : m.state === 'blocked' ? `Gesperrt: ${m.reason} Antippen prüft erneut.` : m.state === 'listed' ? 'Erster Tipp schickt eine kurze Testanfrage.' : m.description}</small>
-          </span>
-          <Icon name="check" />
-        </label>
-      ))}
+      {c.models.filter((m) => !m.older).map(row)}
+      {older.length > 0 && (
+        <details open={!!current?.older || undefined}>
+          <summary>Weitere Modelle ({older.length})</summary>
+          {older.map(row)}
+        </details>
+      )}
       {error && <p role="status" className="note error">{error}</p>}
       {current && current.efforts.length > 0 && (
         <Chips label={`Denkstufe ${ACCOUNT_LABEL[c.provider]}`} value={settings.effort ?? ''} onChange={(v) => set({ effort: v || null })}

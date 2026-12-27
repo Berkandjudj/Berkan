@@ -6,6 +6,7 @@ import { query, type Options, type SDKMessage, type SDKUserMessage } from '@anth
 import type { ConnectStep } from '../../shared/types.ts';
 import { log, redact } from '../redact.ts';
 import { claudeBinary, claudeConfigDir, claudeEnv, claudeLoginEnv, hasBrowser } from './claude-cli.ts';
+import { mayCostExtra, mergeModels } from './claude-models.ts';
 import { ProviderError, type AccountStatus, type CatalogModel, type DisconnectResult, type ProviderAdapter, type ProviderEvent, type StreamRequest } from './types.ts';
 
 const run = promisify(execFile);
@@ -100,10 +101,12 @@ export class AnthropicAdapter implements ProviderAdapter {
   private readonly dataDir: string;
   private readonly loginProgram: () => string;
   private readonly source: NodeJS.ProcessEnv;
+  private readonly named: CatalogModel[];
   private login: ChildProcess | null = null;
 
-  constructor(dataDir: string, loginProgram: () => string = claudeBinary, source: NodeJS.ProcessEnv = process.env) {
+  constructor(dataDir: string, { loginProgram = claudeBinary, source = process.env, models = [] }: { loginProgram?: () => string; source?: NodeJS.ProcessEnv; models?: CatalogModel[] } = {}) {
     this.dataDir = dataDir;
+    this.named = models;
     this.loginProgram = loginProgram;
     this.source = source;
   }
@@ -204,9 +207,9 @@ export class AnthropicAdapter implements ProviderAdapter {
       for (const m of models) {
         const id = m.resolvedModel ?? m.value;
         if (id === 'default' || byId.has(id)) continue;
-        byId.set(id, { id, label: m.displayName, description: m.description || null, efforts: m.supportsEffort ? [...(m.supportedEffortLevels ?? [])] : [] });
+        byId.set(id, { id, label: m.displayName, description: m.description || null, efforts: m.supportsEffort ? [...(m.supportedEffortLevels ?? [])] : [], extraCost: mayCostExtra(id, m.description) });
       }
-      return [...byId.values()];
+      return mergeModels(this.named, [...byId.values()]);
     } catch (err) {
       if (err instanceof ProviderError) throw err;
       throw new ProviderError('provider', 'Claude hat keine Modellliste geliefert.');

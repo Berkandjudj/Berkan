@@ -120,10 +120,12 @@ export class Connections {
   }
 
   /** Eine kurze echte Anfrage. Erst sie belegt, dass das Modell über dieses Konto antwortet. */
-  async probe(provider: ProviderId, modelId: string): Promise<ConnectionView> {
+  async probe(provider: ProviderId, modelId: string, acceptCost = false): Promise<ConnectionView> {
     const blocked = this.accountBlockers(provider);
     if (blocked[0]) throw new ProviderError('not_approved', blocked[0].text);
-    if (!this.models(provider).some((m) => m.id === modelId)) throw new ProviderError('model_unavailable', 'Diese Modellkennung ist nicht bestätigt.');
+    const model = this.models(provider).find((m) => m.id === modelId);
+    if (!model) throw new ProviderError('model_unavailable', 'Diese Modellkennung ist nicht bestätigt.');
+    if (model.extraCost && !acceptCost) throw new ProviderError('extra_billing', `${model.label} kann je nach Tarif bezahlte Zusatznutzung auslösen. Bestätige das zuerst.`);
     const connectionId = this.store.getConnection(provider).connectionId!;
     try {
       const events = this.adapters[provider].stream({
@@ -141,6 +143,11 @@ export class Connections {
       this.store.saveModelCheck(provider, modelId, connectionId, true, null);
     } catch (err) {
       const e = err instanceof ProviderError ? err : new ProviderError('timeout', 'Der Testaufruf hat nicht rechtzeitig geantwortet.');
+      if (model.extraCost && e.code === 'extra_billing') {
+        // Betrifft nur dieses Modell. Die übrigen laufen weiter im Tarif.
+        this.store.saveModelCheck(provider, modelId, connectionId, false, 'In deinem Tarif nur gegen bezahlte Zusatznutzung.');
+        return this.view(provider);
+      }
       this.noteFailure(provider, e);
       // Nur Gründe, die am Modell liegen, sperren das Modell.
       if (['model_unavailable', 'model_switched'].includes(e.code)) this.store.saveModelCheck(provider, modelId, connectionId, false, e.message);

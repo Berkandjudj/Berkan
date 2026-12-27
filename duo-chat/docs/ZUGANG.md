@@ -39,5 +39,6 @@ Die Seiten unter developers.openai.com waren aus der Entwicklungsumgebung nicht 
 
 - Die App entfernt beim Start alle Variablen, die eine bezahlte API aktivieren könnten, und meldet sie.
 - Das Claude-Programm bekommt nur eine feste Liste harmloser Variablen. Meldet es trotzdem einen Schlüssel oder Zusatznutzung, bricht die App ab.
+- [Modellseite von Claude Code](https://code.claude.com/docs/en/model-config): Fable kann je nach Tarif über Zusatznutzung laufen, in Apps ohne Rückfrage. Deshalb verlangt Duo Chat dafür vorher deine Zustimmung und sperrt Fable, sobald Claude Zusatznutzung meldet. Im Link auf claude.ai kommt eine solche Meldung nicht an, dort bleibt nur die Zustimmung.
 - An OpenAI geht nur das Token der Tarifanmeldung.
 - Guthaben oder Zusatznutzung in deinen Konten kann die App nicht abschalten. Prüfe beides in den Einstellungen der Anbieter.

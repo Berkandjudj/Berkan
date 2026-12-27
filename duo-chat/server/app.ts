@@ -138,7 +138,8 @@ export function buildApp({ config, store, connections, orchestrator, warnings }:
     return state();
   });
   app.post('/api/providers/:provider/probe', async (req) => {
-    await connections.probe(provider(req), z.object({ modelId: z.string().min(1).max(200) }).parse(req.body).modelId);
+    const body = z.object({ modelId: z.string().min(1).max(200), acceptCost: z.boolean().optional() }).parse(req.body);
+    await connections.probe(provider(req), body.modelId, body.acceptCost);
     return state();
   });
 

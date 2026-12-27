@@ -125,6 +125,9 @@ export interface ModelView {
   /** listed: Kennung bestätigt, Aufruf noch nicht geprüft. */
   state: 'verified' | 'listed' | 'blocked';
   reason: string | null;
+  older?: boolean;
+  /** Kann je nach Tarif bezahlte Zusatznutzung auslösen. Der Test braucht eine eigene Zustimmung. */
+  extraCost?: boolean;
 }
 
 export interface ConnectionView {

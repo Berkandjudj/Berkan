@@ -6,10 +6,11 @@ Stand: 27. Dezember 2026, Node.js 22.24, Linux, Chromium über Playwright.
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` | 48 von 48 bestanden |
+| `npm test` | 50 von 50 bestanden |
 | `npm run e2e`, 390 Pixel hell und Desktop dunkel | 14 von 14 Abläufen bestanden |
 | `npm run e2e:browser-demo`, Link ohne Server, 390 Pixel | 4 von 4 Abläufen bestanden, Claude dabei nachgebaut |
 | `npm run typecheck` | ohne Fehler |
+| `npm run models` mit Anthropics echter Liste | 15 Modelle gelesen, keines davon aufgerufen |
 | `npm audit` | keine bekannten Schwachstellen |
 | Installation nach README in einer frischen Kopie | Simulation startet |
 | Live-Start ohne Konten, mit absichtlich gesetzten API-Schlüsseln | Schlüssel ignoriert, Dialog gesperrt, nur `127.0.0.1` offen |

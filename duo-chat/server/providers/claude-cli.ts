@@ -44,6 +44,8 @@ export function claudeEnv(dataDir: string, source: NodeJS.ProcessEnv = process.e
   const env: Record<string, string> = {
     CLAUDE_CONFIG_DIR: claudeConfigDir(dataDir),
     CLAUDE_CODE_MAX_RETRIES: '0',
+    // Fehlt ein Modell im Tarif, soll die Anfrage scheitern statt still auf einem anderen zu laufen.
+    CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK: '1',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     // Sonst lädt eine Tarifanmeldung die in claude.ai verbundenen Connectors nach.
